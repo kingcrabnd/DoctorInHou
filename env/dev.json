@@ -1,0 +1,7 @@
+{
+  "APP_ENV": "dev",
+  "APP_NAME": "DoctorInHou Dev",
+  "API_BASE_URL": "https://api-dev.doctorinhou.example.com/v1",
+  "ENABLE_LOGGING": true,
+  "USE_MOCK_DATA": true
+}

@@ -1,0 +1,43 @@
+{
+  "@@locale": "en",
+  "appTitle": "DoctorInHou",
+  "loginTitle": "Welcome Back",
+  "loginSubtitle": "Sign in to continue to your workspace",
+  "emailLabel": "Email",
+  "emailHint": "you@example.com",
+  "passwordLabel": "Password",
+  "passwordHint": "Enter your password",
+  "signIn": "Sign In",
+  "signOut": "Sign Out",
+  "demoHint": "Demo mode: use any valid email and 6+ char password",
+  "emailRequired": "Please enter your email",
+  "emailInvalid": "Please enter a valid email address",
+  "passwordRequired": "Please enter your password",
+  "passwordTooShort": "Password must be at least 6 characters",
+  "navHome": "Home",
+  "navSettings": "Settings",
+  "homeTitle": "Overview",
+  "homeGreeting": "Hello, {name}",
+  "@homeGreeting": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "detailTitle": "Details",
+  "emptyTitle": "Nothing here yet",
+  "emptySubtitle": "Pull down to refresh or check back later.",
+  "errorGeneric": "Something went wrong. Please try again.",
+  "retry": "Retry",
+  "settingsTitle": "Settings",
+  "appearanceSection": "Appearance",
+  "themeSystem": "System",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "languageSection": "Language",
+  "languageVietnamese": "Tiếng Việt",
+  "languageEnglish": "English",
+  "environmentLabel": "Environment",
+  "accountSection": "Account"
+}
