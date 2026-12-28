@@ -30,6 +30,7 @@ abstract final class ErrorHandler {
       case DioExceptionType.connectionTimeout:
       case DioExceptionType.sendTimeout:
       case DioExceptionType.receiveTimeout:
+      case DioExceptionType.transformTimeout:
         return TimeoutException(
           message: 'Request timed out. Please try again.',
           cause: error,

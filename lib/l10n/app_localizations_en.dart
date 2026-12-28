@@ -1,3 +1,5 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -34,8 +36,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get signOut => 'Sign Out';
 
   @override
-  String get demoHint =>
-      'Demo mode: use any valid email and 6+ char password';
+  String get demoHint => 'Demo mode: use any valid email and 6+ char password';
 
   @override
   String get emailRequired => 'Please enter your email';

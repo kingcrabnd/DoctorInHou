@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:doctor_in_hou/core/config/app_config.dart';
+import 'package:doctor_in_hou/core/theme/app_colors.dart';
 import 'package:doctor_in_hou/core/theme/app_spacing.dart';
 import 'package:doctor_in_hou/core/utils/extensions/build_context_ext.dart';
 import 'package:doctor_in_hou/core/utils/validators.dart';
@@ -9,7 +10,7 @@ import 'package:doctor_in_hou/core/widgets/app_button.dart';
 import 'package:doctor_in_hou/core/widgets/app_text_field.dart';
 import 'package:doctor_in_hou/features/auth/viewmodels/auth_viewmodel.dart';
 
-/// Authentication screen bound to [authViewModelProvider].
+/// Doctor Connect authentication screen bound to [authViewModelProvider].
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -41,6 +42,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         );
   }
 
+  Future<void> _demoSignIn() async {
+    FocusScope.of(context).unfocus();
+    await ref.read(authViewModelProvider.notifier).signIn(
+          email: 'dr.nguyen@doctorconnect.med',
+          password: 'demo_password_123',
+        );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -67,12 +76,46 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    Icon(
-                      Icons.medical_services_rounded,
-                      size: 56,
-                      color: context.colorScheme.primary,
+                    // Brand Mark
+                    Center(
+                      child: Container(
+                        width: 72,
+                        height: 72,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: <Color>[
+                              AppColors.primary,
+                              AppColors.secondary,
+                            ],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(AppRadius.xl),
+                          boxShadow: <BoxShadow>[
+                            BoxShadow(
+                              color: AppColors.primary.withValues(alpha: 0.22),
+                              blurRadius: 16,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: const Icon(
+                          Icons.medical_services_rounded,
+                          size: 38,
+                          color: Colors.white,
+                        ),
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.md),
+                    Text(
+                      'Doctor Connect',
+                      style: context.textTheme.labelLarge?.copyWith(
+                        color: AppColors.primary,
+                        letterSpacing: 0.6,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 4),
                     Text(
                       l10n.loginTitle,
                       style: context.textTheme.headlineMedium,
@@ -80,53 +123,76 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
-                      l10n.loginSubtitle,
+                      'Verified peer-to-peer medical shift sharing for clinicians.',
                       style: context.textTheme.bodyMedium?.copyWith(
                         color: context.colorScheme.onSurfaceVariant,
                       ),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: AppSpacing.xl),
-                    AppTextField(
-                      label: l10n.emailLabel,
-                      hintText: l10n.emailHint,
-                      controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      textInputAction: TextInputAction.next,
-                      prefixIcon: Icons.email_outlined,
-                      autofillHints: const <String>[AutofillHints.email],
-                      enabled: !authState.isLoading,
-                      validator: (value) => Validators.email(
-                        value,
-                        emptyMessage: l10n.emailRequired,
-                        invalidMessage: l10n.emailInvalid,
+
+                    // Credentials Card
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppSpacing.lg),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            AppTextField(
+                              label: l10n.emailLabel,
+                              hintText: 'dr.nguyen@hospital.org',
+                              controller: _emailController,
+                              keyboardType: TextInputType.emailAddress,
+                              textInputAction: TextInputAction.next,
+                              prefixIcon: Icons.email_outlined,
+                              autofillHints: const <String>[
+                                AutofillHints.email,
+                              ],
+                              enabled: !authState.isLoading,
+                              validator: (value) => Validators.email(
+                                value,
+                                emptyMessage: l10n.emailRequired,
+                                invalidMessage: l10n.emailInvalid,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            AppTextField(
+                              label: l10n.passwordLabel,
+                              hintText: l10n.passwordHint,
+                              controller: _passwordController,
+                              obscureText: true,
+                              textInputAction: TextInputAction.done,
+                              prefixIcon: Icons.lock_outline_rounded,
+                              autofillHints: const <String>[
+                                AutofillHints.password,
+                              ],
+                              enabled: !authState.isLoading,
+                              onFieldSubmitted: (_) => _submit(),
+                              validator: (value) => Validators.password(
+                                value,
+                                emptyMessage: l10n.passwordRequired,
+                                tooShortMessage: l10n.passwordTooShort,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.lg),
+                            AppButton(
+                              label: l10n.signIn,
+                              isLoading: authState.isLoading,
+                              onPressed: _submit,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.md),
-                    AppTextField(
-                      label: l10n.passwordLabel,
-                      hintText: l10n.passwordHint,
-                      controller: _passwordController,
-                      obscureText: true,
-                      textInputAction: TextInputAction.done,
-                      prefixIcon: Icons.lock_outline_rounded,
-                      autofillHints: const <String>[AutofillHints.password],
-                      enabled: !authState.isLoading,
-                      onFieldSubmitted: (_) => _submit(),
-                      validator: (value) => Validators.password(
-                        value,
-                        emptyMessage: l10n.passwordRequired,
-                        tooShortMessage: l10n.passwordTooShort,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    AppButton(
-                      label: l10n.signIn,
-                      isLoading: authState.isLoading,
-                      onPressed: _submit,
-                    ),
+
                     if (config.useMockData) ...<Widget>[
                       const SizedBox(height: AppSpacing.md),
+                      OutlinedButton.icon(
+                        onPressed: authState.isLoading ? null : _demoSignIn,
+                        icon: const Icon(Icons.verified_user_outlined),
+                        label: const Text('Continue as Dr. Nguyen (Demo)'),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
                       Text(
                         l10n.demoHint,
                         textAlign: TextAlign.center,
