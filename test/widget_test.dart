@@ -38,5 +38,19 @@ void main() {
 
     expect(find.text('Welcome Back'), findsOneWidget);
     expect(find.text('Sign In'), findsOneWidget);
+
+    // Toggle language to Vietnamese directly on LoginScreen
+    await tester.tap(find.text('VI'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Chào mừng trở lại'), findsOneWidget);
+    expect(find.text('Đăng nhập'), findsOneWidget);
+
+    // Toggle back to English
+    await tester.tap(find.text('EN'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Welcome Back'), findsOneWidget);
+    expect(find.text('Sign In'), findsOneWidget);
   });
 }

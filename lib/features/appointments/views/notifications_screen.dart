@@ -44,11 +44,13 @@ class NotificationsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final localeCode = Localizations.localeOf(context).languageCode;
     final asyncState = ref.watch(appointmentsViewModelProvider);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Notifications'),
+        title: Text(l10n.notificationsTitle),
         actions: <Widget>[
           TextButton(
             onPressed: () async {
@@ -60,12 +62,12 @@ class NotificationsScreen extends ConsumerWidget {
               }
               result.when(
                 success: (_) =>
-                    context.showSnackBar('All notifications marked as read.'),
+                    context.showSnackBar(l10n.allNotificationsMarkedRead),
                 failure: (error) =>
                     context.showSnackBar(error.message, isError: true),
               );
             },
-            child: const Text('Mark all read'),
+            child: Text(l10n.markAllRead),
           ),
         ],
       ),
@@ -75,11 +77,10 @@ class NotificationsScreen extends ConsumerWidget {
         data: (data) {
           final notifications = data.notifications;
           if (notifications.isEmpty) {
-            return const EmptyStateView(
+            return EmptyStateView(
               icon: Icons.notifications_none_rounded,
-              title: 'All caught up',
-              subtitle:
-                  'Transfer requests and shift confirmations will appear here.',
+              title: l10n.allCaughtUpTitle,
+              subtitle: l10n.allCaughtUpSubtitle,
             );
           }
 
@@ -161,7 +162,7 @@ class NotificationsScreen extends ConsumerWidget {
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                DateFormat('MMM d • h:mm a')
+                                DateFormat('MMM d • h:mm a', localeCode)
                                     .format(item.timestamp),
                                 style: context.textTheme.labelSmall?.copyWith(
                                   color: context.colorScheme.onSurfaceVariant,

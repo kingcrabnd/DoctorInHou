@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:doctor_in_hou/core/router/route_paths.dart';
+import 'package:doctor_in_hou/core/utils/extensions/build_context_ext.dart';
 import 'package:doctor_in_hou/features/messages/viewmodels/messages_viewmodel.dart';
 
 /// Root 5-tab Material Design 3 navigation scaffold with Floating Action Button
@@ -24,6 +25,7 @@ class AppScaffold extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final unreadMessages = ref.watch(
       messagesViewModelProvider
           .select((asyncState) => asyncState.valueOrNull?.totalUnreadCount ?? 0),
@@ -36,27 +38,27 @@ class AppScaffold extends ConsumerWidget {
           ? FloatingActionButton.extended(
               onPressed: () => context.push(RoutePaths.shareAppointment),
               icon: const Icon(Icons.add_rounded),
-              label: const Text('Share Shift'),
+              label: Text(l10n.shareShift),
             )
           : null,
       bottomNavigationBar: NavigationBar(
         selectedIndex: navigationShell.currentIndex,
         onDestinationSelected: _onDestinationSelected,
         destinations: <NavigationDestination>[
-          const NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'Home',
+          NavigationDestination(
+            icon: const Icon(Icons.home_outlined),
+            selectedIcon: const Icon(Icons.home_rounded),
+            label: l10n.navHome,
           ),
-          const NavigationDestination(
-            icon: Icon(Icons.explore_outlined),
-            selectedIcon: Icon(Icons.explore_rounded),
-            label: 'Explore',
+          NavigationDestination(
+            icon: const Icon(Icons.explore_outlined),
+            selectedIcon: const Icon(Icons.explore_rounded),
+            label: l10n.navExplore,
           ),
-          const NavigationDestination(
-            icon: Icon(Icons.calendar_month_outlined),
-            selectedIcon: Icon(Icons.calendar_month_rounded),
-            label: 'Schedule',
+          NavigationDestination(
+            icon: const Icon(Icons.calendar_month_outlined),
+            selectedIcon: const Icon(Icons.calendar_month_rounded),
+            label: l10n.navSchedule,
           ),
           NavigationDestination(
             icon: Badge(
@@ -69,12 +71,12 @@ class AppScaffold extends ConsumerWidget {
               label: Text('$unreadMessages'),
               child: const Icon(Icons.chat_bubble_rounded),
             ),
-            label: 'Messages',
+            label: l10n.navMessages,
           ),
-          const NavigationDestination(
-            icon: Icon(Icons.person_outline_rounded),
-            selectedIcon: Icon(Icons.person_rounded),
-            label: 'Profile',
+          NavigationDestination(
+            icon: const Icon(Icons.person_outline_rounded),
+            selectedIcon: const Icon(Icons.person_rounded),
+            label: l10n.navProfile,
           ),
         ],
       ),

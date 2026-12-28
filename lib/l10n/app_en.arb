@@ -3,19 +3,26 @@
   "appTitle": "DoctorInHou",
   "loginTitle": "Welcome Back",
   "loginSubtitle": "Sign in to continue to your workspace",
+  "loginTagline": "Verified peer-to-peer medical shift sharing for clinicians.",
   "emailLabel": "Email",
   "emailHint": "you@example.com",
   "passwordLabel": "Password",
   "passwordHint": "Enter your password",
   "signIn": "Sign In",
   "signOut": "Sign Out",
+  "continueAsDemoDoctor": "Continue as Dr. Nguyen (Demo)",
   "demoHint": "Demo mode: use any valid email and 6+ char password",
   "emailRequired": "Please enter your email",
   "emailInvalid": "Please enter a valid email address",
   "passwordRequired": "Please enter your password",
   "passwordTooShort": "Password must be at least 6 characters",
   "navHome": "Home",
+  "navExplore": "Explore",
+  "navSchedule": "Schedule",
+  "navMessages": "Messages",
+  "navProfile": "Profile",
   "navSettings": "Settings",
+  "shareShift": "Share Shift",
   "homeTitle": "Overview",
   "homeGreeting": "Hello, {name}",
   "@homeGreeting": {
@@ -25,11 +32,15 @@
       }
     }
   },
+  "greetingMorning": "Good morning",
+  "greetingAfternoon": "Good afternoon",
+  "greetingEvening": "Good evening",
   "detailTitle": "Details",
   "emptyTitle": "Nothing here yet",
   "emptySubtitle": "Pull down to refresh or check back later.",
   "errorGeneric": "Something went wrong. Please try again.",
   "retry": "Retry",
+  "cancel": "Cancel",
   "settingsTitle": "Settings",
   "appearanceSection": "Appearance",
   "themeSystem": "System",
@@ -39,5 +50,365 @@
   "languageVietnamese": "Tiếng Việt",
   "languageEnglish": "English",
   "environmentLabel": "Environment",
-  "accountSection": "Account"
+  "accountSection": "Account",
+  "specialtyCardiology": "Cardiology",
+  "specialtyInternalMedicine": "Internal Medicine",
+  "specialtyPediatrics": "Pediatrics",
+  "specialtyDermatology": "Dermatology",
+  "specialtyOrthopedics": "Orthopedics",
+  "specialtyNeurology": "Neurology",
+  "specialtyFamilyMedicine": "Family Medicine",
+  "specialtyEmergency": "Emergency",
+  "statusOpen": "Open",
+  "statusPendingReview": "Pending Review",
+  "statusConfirmed": "Confirmed",
+  "statusCompleted": "Completed",
+  "statusCancelled": "Cancelled",
+  "urgentBadge": "Urgent",
+  "peerExchange": "Peer Exchange",
+  "patientsCount": "{count} patients",
+  "@patientsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationsTitle": "Notifications",
+  "markAllRead": "Mark all read",
+  "allNotificationsMarkedRead": "All notifications marked as read.",
+  "allCaughtUpTitle": "All caught up",
+  "allCaughtUpSubtitle": "Transfer requests and shift confirmations will appear here.",
+  "bannerNeedCoverageTitle": "Need trusted shift coverage?",
+  "bannerNeedCoverageSubtitle": "Share scheduled appointments with verified peers in minutes.",
+  "shareAnAppointment": "Share an Appointment",
+  "todaysOverview": "Today's Overview",
+  "metricToday": "Today",
+  "metricRequests": "Requests",
+  "metricOpenCases": "Open Cases",
+  "pendingRequestsTitle": "Pending Appointment Requests",
+  "pendingRequestsSubtitle": "Review verified doctors ready to cover you",
+  "upcomingAppointmentsTitle": "Upcoming Appointments",
+  "seeAll": "See all",
+  "noUpcomingTitle": "No upcoming appointments",
+  "noUpcomingSubtitle": "Accepted or shared shifts will appear here.",
+  "sharedByYou": "Shared by you",
+  "coveringShift": "Covering shift",
+  "recentlySharedTitle": "Recently Shared Cases",
+  "recentlySharedSubtitle": "Qualified shifts available across your network",
+  "noOpenCasesTitle": "No open cases right now",
+  "noOpenCasesSubtitle": "Pull down to refresh for newly posted shifts.",
+  "actionNeeded": "Action Needed",
+  "forAppointment": "For: {title}",
+  "@forAppointment": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "yearsExpShort": "{years}y exp",
+  "@yearsExpShort": {
+    "placeholders": {
+      "years": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewButton": "Review",
+  "confirmButton": "Confirm",
+  "confirmCoveringDoctorTitle": "Confirm Covering Doctor?",
+  "confirmCoveringDoctorContent": "Assign {doctorName} to cover \"{appointmentTitle}\"?\n\nBoth doctors will receive an instant confirmation notification.",
+  "@confirmCoveringDoctorContent": {
+    "placeholders": {
+      "doctorName": {
+        "type": "String"
+      },
+      "appointmentTitle": {
+        "type": "String"
+      }
+    }
+  },
+  "confirmTransfer": "Confirm Transfer",
+  "confirmedDoctorNotified": "Confirmed! {doctorName} has been notified.",
+  "@confirmedDoctorNotified": {
+    "placeholders": {
+      "doctorName": {
+        "type": "String"
+      }
+    }
+  },
+  "exploreCasesTitle": "Explore Cases",
+  "filterByLocation": "Filter by Location",
+  "allLocations": "All Locations",
+  "searchExploreHint": "Search specialty, hospital, or doctor...",
+  "anyDate": "Any Date",
+  "resetFilters": "Reset",
+  "allSpecialties": "All Specialties",
+  "casesAvailable": "{count, plural, =1{1 case available} other{{count} cases available}}",
+  "@casesAvailable": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noMatchingAppointmentsTitle": "No matching appointments",
+  "noMatchingAppointmentsSubtitle": "Try broadening your specialty, date, or city filter.",
+  "clearAllFilters": "Clear All Filters",
+  "myScheduleTitle": "My Schedule",
+  "allDates": "All Dates",
+  "tabUpcoming": "Upcoming",
+  "tabSharedByMe": "Shared by Me",
+  "tabAccepted": "Accepted",
+  "tabPending": "Pending",
+  "tabCompleted": "Completed",
+  "showingDate": "Showing {date}",
+  "@showingDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "noShiftsInTabTitle": "No {tabLabel} shifts",
+  "@noShiftsInTabTitle": {
+    "placeholders": {
+      "tabLabel": {
+        "type": "String"
+      }
+    }
+  },
+  "noShiftsForDateSubtitle": "No appointments match this date in the selected tab.",
+  "noShiftsEmptySubtitle": "Share an appointment or explore open cases to fill your schedule.",
+  "showAllDates": "Show All Dates",
+  "acceptedCoverage": "Accepted coverage",
+  "requestedByYou": "Requested by you",
+  "previousMonth": "Previous Month",
+  "nextMonth": "Next Month",
+  "weekdayMon": "M",
+  "weekdayTue": "T",
+  "weekdayWed": "W",
+  "weekdayThu": "T",
+  "weekdayFri": "F",
+  "weekdaySat": "S",
+  "weekdaySun": "S",
+  "appointmentDetailsTitle": "Appointment Details",
+  "appointmentNotFoundTitle": "Appointment not found",
+  "appointmentNotFoundSubtitle": "This shift may have been removed or archived.",
+  "compensationLabel": "Compensation",
+  "patientLoadLabel": "Patient Load",
+  "youConfirmedCoverage": "You are confirmed to cover this shift",
+  "coverageConfirmed": "Coverage Confirmed",
+  "coveringDoctorLabel": "Covering Doctor: {doctorName}",
+  "@coveringDoctorLabel": {
+    "placeholders": {
+      "doctorName": {
+        "type": "String"
+      }
+    }
+  },
+  "messageCoveringDoctor": "Message Covering Doctor",
+  "incomingRequestsCount": "Incoming Requests ({count})",
+  "@incomingRequestsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "requestDeclined": "Request declined.",
+  "locationAndSchedule": "Location & Schedule",
+  "originalDoctor": "Original Doctor",
+  "youBadge": "You",
+  "reviewsAndExp": "{rating} ({reviewCount} reviews) • {years} yrs exp",
+  "@reviewsAndExp": {
+    "placeholders": {
+      "rating": {
+        "type": "String"
+      },
+      "reviewCount": {
+        "type": "int"
+      },
+      "years": {
+        "type": "int"
+      }
+    }
+  },
+  "requiredQualifications": "Required Qualifications",
+  "appointmentOverview": "Appointment Overview",
+  "contactButton": "Contact",
+  "registerToTakeOver": "Register to Take Over",
+  "requestPending": "Request Pending",
+  "registerTakeoverContent": "Send a coverage request to {doctorName} for \"{appointmentTitle}\".",
+  "@registerTakeoverContent": {
+    "placeholders": {
+      "doctorName": {
+        "type": "String"
+      },
+      "appointmentTitle": {
+        "type": "String"
+      }
+    }
+  },
+  "handoffNoteLabel": "Handoff Note (Optional)",
+  "handoffNoteHint": "Share relevant experience, EHR readiness, or arrival time...",
+  "submitRequest": "Submit Request",
+  "requestSentMessage": "Request sent to {doctorName}! You will be notified upon confirmation.",
+  "@requestSentMessage": {
+    "placeholders": {
+      "doctorName": {
+        "type": "String"
+      }
+    }
+  },
+  "confirmSelectedDoctorTitle": "Confirm Selected Doctor?",
+  "confirmSelectedDoctorContent": "Confirm {doctorName} to take over \"{appointmentTitle}\"?\n\nBoth doctors will immediately receive confirmation notifications.",
+  "@confirmSelectedDoctorContent": {
+    "placeholders": {
+      "doctorName": {
+        "type": "String"
+      },
+      "appointmentTitle": {
+        "type": "String"
+      }
+    }
+  },
+  "confirmDoctorButton": "Confirm Doctor",
+  "transferConfirmedMessage": "Transfer confirmed! Both doctors have received confirmation.",
+  "messageDoctorTooltip": "Message Doctor",
+  "declineButton": "Decline",
+  "stepClinical": "Clinical",
+  "stepSchedule": "Schedule",
+  "stepReview": "Review",
+  "validationTitleRequired": "Please enter an appointment title.",
+  "validationDescriptionMin": "Please provide a brief clinical description (at least 10 characters).",
+  "validationEndTimeAfterStart": "End time must be later than start time.",
+  "validationLocationRequired": "Please enter the clinic or hospital name.",
+  "publishDialogTitle": "Publish Shared Appointment?",
+  "publishDialogContent": "Your {specialty} shift at {location} on {date} will be visible to verified doctors.",
+  "@publishDialogContent": {
+    "placeholders": {
+      "specialty": {
+        "type": "String"
+      },
+      "location": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewAgain": "Review Again",
+  "publishNow": "Publish Now",
+  "publishedSuccessTitle": "Appointment Published!",
+  "publishedSuccessContent": "Verified doctors matching your specialty can now discover this case and submit coverage requests.",
+  "backToHome": "Back to Home",
+  "viewAppointment": "View Appointment",
+  "backButton": "Back",
+  "continueButton": "Continue",
+  "publishingButton": "Publishing...",
+  "publishAppointmentButton": "Publish Appointment",
+  "medicalSpecialtyTitle": "Medical Specialty",
+  "medicalSpecialtySubtitle": "Select the clinical specialty required for this block.",
+  "appointmentDetailsSection": "Appointment Details",
+  "appointmentTitleLabel": "Appointment Title",
+  "appointmentTitleHint": "e.g., Morning Cardiology Follow-Up Clinic",
+  "clinicalDescriptionLabel": "Clinical Description",
+  "clinicalDescriptionHint": "Summarize patient profile, case complexity, and EHR prep...",
+  "estimatedPatients": "Estimated Patients: {count}",
+  "@estimatedPatients": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "markAsUrgent": "Mark as Urgent Coverage",
+  "markAsUrgentSubtitle": "Highlight for faster peer response",
+  "requiredQualificationsSubtitle": "Choose credentials expected from the covering doctor.",
+  "addCustomQualificationHint": "Add custom qualification...",
+  "addTooltip": "Add",
+  "dateAndTimeWindow": "Date & Time Window",
+  "appointmentDateLabel": "Appointment Date",
+  "startTimeLabel": "Start Time",
+  "endTimeLabel": "End Time",
+  "clinicOrHospitalLocation": "Clinic or Hospital Location",
+  "hospitalClinicNameLabel": "Hospital / Clinic Name",
+  "hospitalClinicNameHint": "e.g., University Medical Center — Wing B",
+  "streetAddressOptionalLabel": "Street Address (Optional)",
+  "streetAddressHint": "e.g., 215 Hong Bang, District 5",
+  "cityLabel": "City",
+  "compensationAndNotes": "Compensation & Notes",
+  "compensationSubtitle": "Leave compensation blank for mutual peer shift exchange.",
+  "compensationUsdLabel": "Compensation (USD)",
+  "compensationUsdHint": "e.g., 380",
+  "additionalNotesLabel": "Additional Handoff Notes (Optional)",
+  "additionalNotesHint": "Parking details, nurse support, dress code, EHR...",
+  "readyToPublishSummary": "Ready to Publish Summary",
+  "summaryTitle": "Title",
+  "summarySpecialty": "Specialty",
+  "summarySchedule": "Schedule",
+  "summaryLocation": "Location",
+  "summaryPatients": "Patients",
+  "summaryCompensation": "Compensation",
+  "summaryQualifications": "Qualifications",
+  "messagesTitle": "Messages",
+  "searchMessagesHint": "Search doctors or appointments...",
+  "noConversationsTitle": "No conversations found",
+  "noConversationsSubtitle": "Contact any doctor from an appointment detail screen to coordinate handoff.",
+  "justNow": "Just now",
+  "yesterday": "Yesterday",
+  "replyPrefix": "Re: {title}",
+  "@replyPrefix": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "startConversation": "Start a conversation",
+  "chatTitle": "Chat",
+  "conversationNotFoundTitle": "Conversation not found",
+  "conversationNotFoundSubtitle": "Return to Messages to open an active thread.",
+  "chatComposerHint": "Write a clinical handoff message...",
+  "sendTooltip": "Send",
+  "doctorProfileTitle": "Doctor Profile",
+  "verifiedClinician": "Verified Clinician",
+  "yearsShort": "{years} yrs",
+  "@yearsShort": {
+    "placeholders": {
+      "years": {
+        "type": "int"
+      }
+    }
+  },
+  "experienceLabel": "Experience",
+  "reviewsCountLabel": "{count} Reviews",
+  "@reviewsCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "transfersLabel": "Transfers",
+  "professionalCredentials": "Professional Credentials",
+  "professionalCredentialsSubtitle": "Verified medical licenses & board certifications",
+  "peerReviewsRatings": "Peer Reviews & Ratings",
+  "ratedAcrossHandoffs": "Rated {rating}/5.0 across {count} handoffs",
+  "@ratedAcrossHandoffs": {
+    "placeholders": {
+      "rating": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "appointmentHistory": "Appointment History",
+  "appointmentHistorySubtitle": "Recently completed shared & covered shifts",
+  "fullSchedule": "Full Schedule"
 }

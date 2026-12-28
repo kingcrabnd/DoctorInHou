@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:doctor_in_hou/core/l10n/locale_controller.dart';
 import 'package:doctor_in_hou/core/router/route_paths.dart';
 import 'package:doctor_in_hou/core/theme/app_colors.dart';
 import 'package:doctor_in_hou/core/theme/app_spacing.dart';
@@ -24,15 +25,17 @@ class ProfileScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final locale = ref.watch(localeControllerProvider);
     final profileAsync = ref.watch(profileViewModelProvider);
     final appointmentsAsync = ref.watch(appointmentsViewModelProvider);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Doctor Profile'),
+        title: Text(l10n.doctorProfileTitle),
         actions: <Widget>[
           IconButton(
-            tooltip: 'Settings',
+            tooltip: l10n.settingsTitle,
             onPressed: () => context.push(RoutePaths.settings),
             icon: const Icon(Icons.settings_rounded),
           ),
@@ -87,7 +90,7 @@ class ProfileScreen extends ConsumerWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '${doctor.specialty.label} • ${doctor.hospital}',
+                          '${doctor.specialty.localizedLabel(l10n)} • ${doctor.hospital}',
                           style: context.textTheme.bodyMedium?.copyWith(
                             color: context.colorScheme.onSurfaceVariant,
                           ),
@@ -99,8 +102,8 @@ class ProfileScreen extends ConsumerWidget {
                           runSpacing: AppSpacing.xs,
                           alignment: WrapAlignment.center,
                           children: <Widget>[
-                            const StatusBadge(
-                              label: 'Verified Clinician',
+                            StatusBadge(
+                              label: l10n.verifiedClinician,
                               icon: Icons.verified_rounded,
                               backgroundColor: AppColors.primaryContainer,
                               foregroundColor: AppColors.onPrimaryContainer,
@@ -126,20 +129,20 @@ class ProfileScreen extends ConsumerWidget {
                           children: <Widget>[
                             Expanded(
                               child: _ProfileStat(
-                                value: '${doctor.yearsOfExperience} yrs',
-                                label: 'Experience',
+                                value: l10n.yearsShort(doctor.yearsOfExperience),
+                                label: l10n.experienceLabel,
                               ),
                             ),
                             Expanded(
                               child: _ProfileStat(
                                 value: '${doctor.rating} ★',
-                                label: '${doctor.reviewCount} Reviews',
+                                label: l10n.reviewsCountLabel(doctor.reviewCount),
                               ),
                             ),
                             Expanded(
                               child: _ProfileStat(
                                 value: '${doctor.completedTransfers}',
-                                label: 'Transfers',
+                                label: l10n.transfersLabel,
                               ),
                             ),
                           ],
@@ -148,12 +151,63 @@ class ProfileScreen extends ConsumerWidget {
                     ),
                   ),
                 ),
+                const SizedBox(height: AppSpacing.md),
+
+                // Quick Language Switch Card
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Row(
+                          children: <Widget>[
+                            Icon(
+                              Icons.language_rounded,
+                              size: 20,
+                              color: context.colorScheme.primary,
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            Text(
+                              l10n.languageSection,
+                              style: context.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        SizedBox(
+                          width: double.infinity,
+                          child: SegmentedButton<String>(
+                            segments: <ButtonSegment<String>>[
+                              ButtonSegment<String>(
+                                value: SupportedLocales.vi.languageCode,
+                                label: Text(l10n.languageVietnamese),
+                              ),
+                              ButtonSegment<String>(
+                                value: SupportedLocales.en.languageCode,
+                                label: Text(l10n.languageEnglish),
+                              ),
+                            ],
+                            selected: <String>{locale?.languageCode ?? 'vi'},
+                            onSelectionChanged: (selection) {
+                              ref
+                                  .read(localeControllerProvider.notifier)
+                                  .setLocale(Locale(selection.first));
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
                 const SizedBox(height: AppSpacing.lg),
 
                 // Professional Credentials
-                const SectionHeader(
-                  title: 'Professional Credentials',
-                  subtitle: 'Verified medical licenses & board certifications',
+                SectionHeader(
+                  title: l10n.professionalCredentials,
+                  subtitle: l10n.professionalCredentialsSubtitle,
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Card(
@@ -204,9 +258,11 @@ class ProfileScreen extends ConsumerWidget {
 
                 // Peer Reviews & Ratings
                 SectionHeader(
-                  title: 'Peer Reviews & Ratings',
-                  subtitle:
-                      'Rated ${doctor.rating}/5.0 across ${doctor.reviewCount} handoffs',
+                  title: l10n.peerReviewsRatings,
+                  subtitle: l10n.ratedAcrossHandoffs(
+                    doctor.rating.toString(),
+                    doctor.reviewCount,
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 for (final review in reviews)
@@ -218,9 +274,9 @@ class ProfileScreen extends ConsumerWidget {
 
                 // Appointment History
                 SectionHeader(
-                  title: 'Appointment History',
-                  subtitle: 'Recently completed shared & covered shifts',
-                  actionLabel: 'Full Schedule',
+                  title: l10n.appointmentHistory,
+                  subtitle: l10n.appointmentHistorySubtitle,
+                  actionLabel: l10n.fullSchedule,
                   onActionTap: () => context.go(RoutePaths.schedule),
                 ),
                 const SizedBox(height: AppSpacing.sm),

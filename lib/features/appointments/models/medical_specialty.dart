@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'package:doctor_in_hou/l10n/app_localizations.dart';
+
 /// Medical specialties supported across Doctor Connect.
 enum MedicalSpecialty {
   cardiology(
@@ -52,6 +54,19 @@ enum MedicalSpecialty {
   final String apiValue;
   final String label;
   final IconData icon;
+
+  String localizedLabel(AppLocalizations l10n) {
+    return switch (this) {
+      MedicalSpecialty.cardiology => l10n.specialtyCardiology,
+      MedicalSpecialty.internalMedicine => l10n.specialtyInternalMedicine,
+      MedicalSpecialty.pediatrics => l10n.specialtyPediatrics,
+      MedicalSpecialty.dermatology => l10n.specialtyDermatology,
+      MedicalSpecialty.orthopedics => l10n.specialtyOrthopedics,
+      MedicalSpecialty.neurology => l10n.specialtyNeurology,
+      MedicalSpecialty.familyMedicine => l10n.specialtyFamilyMedicine,
+      MedicalSpecialty.emergencyMedicine => l10n.specialtyEmergency,
+    };
+  }
 
   String toJson() => apiValue;
 

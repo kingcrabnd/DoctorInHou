@@ -33,28 +33,31 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
     super.dispose();
   }
 
-  String _formatTimestamp(DateTime dt) {
+  String _formatTimestamp(BuildContext context, DateTime dt) {
+    final l10n = context.l10n;
+    final localeCode = Localizations.localeOf(context).languageCode;
     final now = DateTime.now();
     final diff = now.difference(dt);
     if (diff.inMinutes < 1) {
-      return 'Just now';
+      return l10n.justNow;
     }
     if (diff.inHours < 24 && dt.day == now.day) {
-      return DateFormat('h:mm a').format(dt);
+      return DateFormat('h:mm a', localeCode).format(dt);
     }
     if (diff.inDays < 2) {
-      return 'Yesterday';
+      return l10n.yesterday;
     }
-    return DateFormat('MMM d').format(dt);
+    return DateFormat('MMM d', localeCode).format(dt);
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final asyncState = ref.watch(messagesViewModelProvider);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Messages'),
+        title: Text(l10n.messagesTitle),
       ),
       body: asyncState.when(
         loading: () => const LoadingCardList(itemCount: 4, cardHeight: 112),
@@ -79,7 +82,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                   controller: _searchController,
                   onChanged: notifier.updateSearchQuery,
                   decoration: InputDecoration(
-                    hintText: 'Search doctors or appointments...',
+                    hintText: l10n.searchMessagesHint,
                     prefixIcon: const Icon(Icons.search_rounded),
                     suffixIcon: state.searchQuery.isNotEmpty
                         ? IconButton(
@@ -98,14 +101,12 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                   onRefresh: notifier.refresh,
                   child: conversations.isEmpty
                       ? ListView(
-                          children: const <Widget>[
-                            SizedBox(height: 80),
+                          children: <Widget>[
+                            const SizedBox(height: 80),
                             EmptyStateView(
                               icon: Icons.chat_bubble_outline_rounded,
-                              title: 'No conversations found',
-                              subtitle:
-                                  'Contact any doctor from an appointment detail screen '
-                                  'to coordinate handoff.',
+                              title: l10n.noConversationsTitle,
+                              subtitle: l10n.noConversationsSubtitle,
                             ),
                           ],
                         )
@@ -126,6 +127,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                               currentDoctorId: state.currentDoctorId,
                               timeText: conversation.lastMessage != null
                                   ? _formatTimestamp(
+                                      context,
                                       conversation.lastMessage!.sentAt,
                                     )
                                   : '',
@@ -245,7 +247,8 @@ class _ConversationTile extends StatelessWidget {
                           borderRadius: BorderRadius.circular(AppRadius.sm),
                         ),
                         child: Text(
-                          'Re: ${conversation.appointmentTitle}',
+                          context.l10n
+                              .replyPrefix(conversation.appointmentTitle!),
                           style: context.textTheme.labelSmall?.copyWith(
                             color: context.colorScheme.primary,
                           ),
@@ -269,7 +272,7 @@ class _ConversationTile extends StatelessWidget {
                         ],
                         Expanded(
                           child: Text(
-                            last?.text ?? 'Start a conversation',
+                            last?.text ?? context.l10n.startConversation,
                             style: context.textTheme.bodySmall?.copyWith(
                               color: hasUnread
                                   ? context.colorScheme.onSurface

@@ -22,15 +22,16 @@ import 'package:doctor_in_hou/features/appointments/views/widgets/appointment_ca
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
-  String _timeGreeting() {
+  String _timeGreeting(BuildContext context) {
+    final l10n = context.l10n;
     final hour = DateTime.now().hour;
     if (hour < 12) {
-      return 'Good morning';
+      return l10n.greetingMorning;
     }
     if (hour < 17) {
-      return 'Good afternoon';
+      return l10n.greetingAfternoon;
     }
-    return 'Good evening';
+    return l10n.greetingEvening;
   }
 
   Future<void> _confirmRequest(
@@ -39,6 +40,7 @@ class HomeScreen extends ConsumerWidget {
     SharedAppointment appointment,
     TransferRequest request,
   ) async {
+    final l10n = context.l10n;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -47,20 +49,21 @@ class HomeScreen extends ConsumerWidget {
           color: AppColors.primary,
           size: 32,
         ),
-        title: const Text('Confirm Covering Doctor?'),
+        title: Text(l10n.confirmCoveringDoctorTitle),
         content: Text(
-          'Assign ${request.requestingDoctor.fullName} to cover '
-          '"${appointment.title}"?\n\n'
-          'Both doctors will receive an instant confirmation notification.',
+          l10n.confirmCoveringDoctorContent(
+            request.requestingDoctor.fullName,
+            appointment.title,
+          ),
         ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Confirm Transfer'),
+            child: Text(l10n.confirmTransfer),
           ),
         ],
       ),
@@ -83,7 +86,7 @@ class HomeScreen extends ConsumerWidget {
 
     result.when(
       success: (_) => context.showSnackBar(
-        'Confirmed! ${request.requestingDoctor.fullName} has been notified.',
+        l10n.confirmedDoctorNotified(request.requestingDoctor.fullName),
       ),
       failure: (error) => context.showSnackBar(error.message, isError: true),
     );
@@ -91,6 +94,8 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final localeCode = Localizations.localeOf(context).languageCode;
     final asyncState = ref.watch(appointmentsViewModelProvider);
 
     return Scaffold(
@@ -132,7 +137,7 @@ class HomeScreen extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             Text(
-                              '${_timeGreeting()}, ${doctor.shortGreetingName}',
+                              '${_timeGreeting(context)}, ${doctor.shortGreetingName}',
                               style: context.textTheme.titleLarge?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
@@ -141,7 +146,7 @@ class HomeScreen extends ConsumerWidget {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              '${doctor.specialty.label} • ${doctor.hospital}',
+                              '${doctor.specialty.localizedLabel(l10n)} • ${doctor.hospital}',
                               style: context.textTheme.bodySmall?.copyWith(
                                 color: context.colorScheme.onSurfaceVariant,
                               ),
@@ -152,7 +157,7 @@ class HomeScreen extends ConsumerWidget {
                         ),
                       ),
                       IconButton.filledTonal(
-                        tooltip: 'Notifications',
+                        tooltip: l10n.notificationsTitle,
                         onPressed: () => context.push(RoutePaths.notifications),
                         icon: Badge(
                           isLabelVisible: data.unreadNotificationCount > 0,
@@ -172,8 +177,9 @@ class HomeScreen extends ConsumerWidget {
 
                   // Today's Appointment Overview
                   SectionHeader(
-                    title: "Today's Overview",
-                    subtitle: DateFormat('EEEE, MMMM d').format(DateTime.now()),
+                    title: l10n.todaysOverview,
+                    subtitle: DateFormat('EEEE, MMMM d', localeCode)
+                        .format(DateTime.now()),
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   Row(
@@ -181,7 +187,7 @@ class HomeScreen extends ConsumerWidget {
                       Expanded(
                         child: _OverviewMetricCard(
                           icon: Icons.event_available_rounded,
-                          label: 'Today',
+                          label: l10n.metricToday,
                           value: '${data.todaysAppointments.length}',
                           iconColor: AppColors.primary,
                           tintColor: AppColors.primaryContainer,
@@ -192,7 +198,7 @@ class HomeScreen extends ConsumerWidget {
                       Expanded(
                         child: _OverviewMetricCard(
                           icon: Icons.pending_actions_rounded,
-                          label: 'Requests',
+                          label: l10n.metricRequests,
                           value: '${data.totalPendingRequestCount}',
                           iconColor: AppColors.onAccentContainer,
                           tintColor: AppColors.accentContainer,
@@ -203,7 +209,7 @@ class HomeScreen extends ConsumerWidget {
                       Expanded(
                         child: _OverviewMetricCard(
                           icon: Icons.medical_information_rounded,
-                          label: 'Open Cases',
+                          label: l10n.metricOpenCases,
                           value: '${data.openExploreAppointments.length}',
                           iconColor: AppColors.onSecondaryContainer,
                           tintColor: AppColors.secondaryContainer,
@@ -217,9 +223,9 @@ class HomeScreen extends ConsumerWidget {
                   // Pending Appointment Requests (Workflow Steps 4 & 5)
                   if (pendingAppointments.isNotEmpty) ...<Widget>[
                     SectionHeader(
-                      title: 'Pending Appointment Requests',
-                      subtitle: 'Review verified doctors ready to cover you',
-                      actionLabel: 'Schedule',
+                      title: l10n.pendingRequestsTitle,
+                      subtitle: l10n.pendingRequestsSubtitle,
+                      actionLabel: l10n.navSchedule,
                       onActionTap: () => context.go(RoutePaths.schedule),
                     ),
                     const SizedBox(height: AppSpacing.sm),
@@ -248,20 +254,19 @@ class HomeScreen extends ConsumerWidget {
 
                   // Upcoming Appointments
                   SectionHeader(
-                    title: 'Upcoming Appointments',
-                    actionLabel: 'See all',
+                    title: l10n.upcomingAppointmentsTitle,
+                    actionLabel: l10n.seeAll,
                     onActionTap: () => context.go(RoutePaths.schedule),
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   if (upcoming.isEmpty)
-                    const Card(
+                    Card(
                       child: Padding(
-                        padding: EdgeInsets.all(AppSpacing.md),
+                        padding: const EdgeInsets.all(AppSpacing.md),
                         child: EmptyStateView(
                           icon: Icons.event_note_rounded,
-                          title: 'No upcoming appointments',
-                          subtitle:
-                              'Accepted or shared shifts will appear here.',
+                          title: l10n.noUpcomingTitle,
+                          subtitle: l10n.noUpcomingSubtitle,
                         ),
                       ),
                     )
@@ -272,8 +277,8 @@ class HomeScreen extends ConsumerWidget {
                         child: AppointmentCard(
                           appointment: item,
                           showRoleTag: item.ownerDoctor.id == doctor.id
-                              ? 'Shared by you'
-                              : 'Covering shift',
+                              ? l10n.sharedByYou
+                              : l10n.coveringShift,
                           onTap: () => context.push(
                             RoutePaths.appointmentDetailLocation(item.id),
                           ),
@@ -283,20 +288,20 @@ class HomeScreen extends ConsumerWidget {
 
                   // Recently Shared Medical Appointments
                   SectionHeader(
-                    title: 'Recently Shared Cases',
-                    subtitle: 'Qualified shifts available across your network',
-                    actionLabel: 'Explore',
+                    title: l10n.recentlySharedTitle,
+                    subtitle: l10n.recentlySharedSubtitle,
+                    actionLabel: l10n.navExplore,
                     onActionTap: () => context.go(RoutePaths.explore),
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   if (recentShared.isEmpty)
-                    const Card(
+                    Card(
                       child: Padding(
-                        padding: EdgeInsets.all(AppSpacing.md),
+                        padding: const EdgeInsets.all(AppSpacing.md),
                         child: EmptyStateView(
                           icon: Icons.search_off_rounded,
-                          title: 'No open cases right now',
-                          subtitle: 'Pull down to refresh for newly posted shifts.',
+                          title: l10n.noOpenCasesTitle,
+                          subtitle: l10n.noOpenCasesSubtitle,
                         ),
                       ),
                     )
@@ -328,6 +333,7 @@ class _ShareAppointmentBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
@@ -368,14 +374,14 @@ class _ShareAppointmentBanner extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      'Need trusted shift coverage?',
+                      l10n.bannerNeedCoverageTitle,
                       style: context.textTheme.titleMedium?.copyWith(
                         color: Colors.white,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     Text(
-                      'Share scheduled appointments with verified peers in minutes.',
+                      l10n.bannerNeedCoverageSubtitle,
                       style: context.textTheme.bodySmall?.copyWith(
                         color: Colors.white.withValues(alpha: 0.9),
                       ),
@@ -396,7 +402,7 @@ class _ShareAppointmentBanner extends StatelessWidget {
                 minimumSize: const Size(double.infinity, 48),
               ),
               icon: const Icon(Icons.add_circle_outline_rounded),
-              label: const Text('Share an Appointment'),
+              label: Text(l10n.shareAnAppointment),
             ),
           ),
         ],
@@ -480,6 +486,7 @@ class _PendingRequestCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final candidate = request.requestingDoctor;
 
     return Card(
@@ -515,8 +522,8 @@ class _PendingRequestCard extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '${candidate.specialty.label} • ★ ${candidate.rating} '
-                        '(${candidate.yearsOfExperience}y exp)',
+                        '${candidate.specialty.localizedLabel(l10n)} • ★ ${candidate.rating} '
+                        '(${l10n.yearsExpShort(candidate.yearsOfExperience)})',
                         style: context.textTheme.bodySmall?.copyWith(
                           color: context.colorScheme.onSurfaceVariant,
                         ),
@@ -524,8 +531,8 @@ class _PendingRequestCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                const StatusBadge(
-                  label: 'Action Needed',
+                StatusBadge(
+                  label: l10n.actionNeeded,
                   backgroundColor: AppColors.accentContainer,
                   foregroundColor: AppColors.onAccentContainer,
                 ),
@@ -533,7 +540,7 @@ class _PendingRequestCard extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'For: ${appointment.title}',
+              l10n.forAppointment(appointment.title),
               style: context.textTheme.labelMedium?.copyWith(
                 color: context.colorScheme.primary,
               ),
@@ -557,7 +564,7 @@ class _PendingRequestCard extends StatelessWidget {
                       minimumSize: const Size(0, 42),
                       backgroundColor: context.colorScheme.surface,
                     ),
-                    child: const Text('Review'),
+                    child: Text(l10n.reviewButton),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
@@ -567,7 +574,7 @@ class _PendingRequestCard extends StatelessWidget {
                     style: FilledButton.styleFrom(
                       minimumSize: const Size(0, 42),
                     ),
-                    child: const Text('Confirm'),
+                    child: Text(l10n.confirmButton),
                   ),
                 ),
               ],

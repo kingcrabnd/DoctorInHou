@@ -13,16 +13,24 @@ import 'package:doctor_in_hou/core/widgets/loading_shimmer.dart';
 import 'package:doctor_in_hou/features/appointments/models/shared_appointment.dart';
 import 'package:doctor_in_hou/features/appointments/viewmodels/appointments_viewmodel.dart';
 import 'package:doctor_in_hou/features/appointments/views/widgets/appointment_card.dart';
+import 'package:doctor_in_hou/l10n/app_localizations.dart';
 
 enum _ScheduleTab {
-  upcoming('Upcoming'),
-  shared('Shared by Me'),
-  accepted('Accepted'),
-  pending('Pending'),
-  completed('Completed');
+  upcoming,
+  shared,
+  accepted,
+  pending,
+  completed;
 
-  const _ScheduleTab(this.label);
-  final String label;
+  String localizedLabel(AppLocalizations l10n) {
+    return switch (this) {
+      _ScheduleTab.upcoming => l10n.tabUpcoming,
+      _ScheduleTab.shared => l10n.tabSharedByMe,
+      _ScheduleTab.accepted => l10n.tabAccepted,
+      _ScheduleTab.pending => l10n.tabPending,
+      _ScheduleTab.completed => l10n.tabCompleted,
+    };
+  }
 }
 
 /// Screen 5: My Schedule with interactive monthly calendar view and
@@ -79,16 +87,18 @@ class _MyScheduleScreenState extends ConsumerState<MyScheduleScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final localeCode = Localizations.localeOf(context).languageCode;
     final asyncState = ref.watch(appointmentsViewModelProvider);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('My Schedule'),
+        title: Text(l10n.myScheduleTitle),
         actions: <Widget>[
           if (_selectedDate != null)
             TextButton(
               onPressed: () => setState(() => _selectedDate = null),
-              child: const Text('All Dates'),
+              child: Text(l10n.allDates),
             ),
         ],
       ),
@@ -154,7 +164,7 @@ class _MyScheduleScreenState extends ConsumerState<MyScheduleScreen> {
                           padding: const EdgeInsets.only(right: 8),
                           child: ChoiceChip(
                             label: Text(
-                              '${tab.label} (${_countForTab(data, tab)})',
+                              '${tab.localizedLabel(l10n)} (${_countForTab(data, tab)})',
                             ),
                             selected: _selectedTab == tab,
                             onSelected: (_) =>
@@ -177,7 +187,10 @@ class _MyScheduleScreenState extends ConsumerState<MyScheduleScreen> {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        'Showing ${DateFormat('EEE, MMM d').format(_selectedDate!)}',
+                        l10n.showingDate(
+                          DateFormat('EEE, MMM d', localeCode)
+                              .format(_selectedDate!),
+                        ),
                         style: context.textTheme.labelMedium?.copyWith(
                           color: context.colorScheme.primary,
                         ),
@@ -194,13 +207,15 @@ class _MyScheduleScreenState extends ConsumerState<MyScheduleScreen> {
                       padding: const EdgeInsets.all(AppSpacing.md),
                       child: EmptyStateView(
                         icon: Icons.calendar_today_outlined,
-                        title: 'No ${_selectedTab.label.toLowerCase()} shifts',
+                        title: l10n.noShiftsInTabTitle(
+                          _selectedTab.localizedLabel(l10n).toLowerCase(),
+                        ),
                         subtitle: _selectedDate != null
-                            ? 'No appointments match this date in the selected tab.'
-                            : 'Share an appointment or explore open cases to fill your schedule.',
+                            ? l10n.noShiftsForDateSubtitle
+                            : l10n.noShiftsEmptySubtitle,
                         actionLabel: _selectedDate != null
-                            ? 'Show All Dates'
-                            : 'Explore Cases',
+                            ? l10n.showAllDates
+                            : l10n.exploreCasesTitle,
                         onAction: () {
                           if (_selectedDate != null) {
                             setState(() => _selectedDate = null);
@@ -218,10 +233,10 @@ class _MyScheduleScreenState extends ConsumerState<MyScheduleScreen> {
                       child: AppointmentCard(
                         appointment: item,
                         showRoleTag: item.ownerDoctor.id == doctorId
-                            ? 'Shared by you'
+                            ? l10n.sharedByYou
                             : item.acceptedDoctor?.id == doctorId
-                                ? 'Accepted coverage'
-                                : 'Requested by you',
+                                ? l10n.acceptedCoverage
+                                : l10n.requestedByYou,
                         onTap: () => context.push(
                           RoutePaths.appointmentDetailLocation(item.id),
                         ),
@@ -255,12 +270,22 @@ class _CalendarCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final localeCode = Localizations.localeOf(context).languageCode;
     final today = DateTime.now();
     final firstDayOfMonth = DateTime(focusedMonth.year, focusedMonth.month);
     final daysInMonth =
         DateTime(focusedMonth.year, focusedMonth.month + 1, 0).day;
     final leadingBlanks = firstDayOfMonth.weekday - 1; // Monday = 1
-    const weekHeaders = <String>['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    final weekHeaders = <String>[
+      l10n.weekdayMon,
+      l10n.weekdayTue,
+      l10n.weekdayWed,
+      l10n.weekdayThu,
+      l10n.weekdayFri,
+      l10n.weekdaySat,
+      l10n.weekdaySun,
+    ];
 
     return Card(
       child: Padding(
@@ -271,19 +296,19 @@ class _CalendarCard extends StatelessWidget {
             Row(
               children: <Widget>[
                 Text(
-                  DateFormat('MMMM yyyy').format(focusedMonth),
+                  DateFormat('MMMM yyyy', localeCode).format(focusedMonth),
                   style: context.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 const Spacer(),
                 IconButton(
-                  tooltip: 'Previous Month',
+                  tooltip: l10n.previousMonth,
                   onPressed: onPreviousMonth,
                   icon: const Icon(Icons.chevron_left_rounded),
                 ),
                 IconButton(
-                  tooltip: 'Next Month',
+                  tooltip: l10n.nextMonth,
                   onPressed: onNextMonth,
                   icon: const Icon(Icons.chevron_right_rounded),
                 ),

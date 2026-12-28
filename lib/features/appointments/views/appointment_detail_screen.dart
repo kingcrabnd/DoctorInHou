@@ -33,6 +33,7 @@ class AppointmentDetailScreen extends ConsumerWidget {
     WidgetRef ref,
     SharedAppointment appointment,
   ) async {
+    final l10n = context.l10n;
     final noteController = TextEditingController();
 
     final submitted = await showDialog<bool>(
@@ -43,23 +44,24 @@ class AppointmentDetailScreen extends ConsumerWidget {
           color: AppColors.primary,
           size: 32,
         ),
-        title: const Text('Register to Take Over'),
+        title: Text(l10n.registerToTakeOver),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(
-              'Send a coverage request to ${appointment.ownerDoctor.fullName} '
-              'for "${appointment.title}".',
+              l10n.registerTakeoverContent(
+                appointment.ownerDoctor.fullName,
+                appointment.title,
+              ),
             ),
             const SizedBox(height: AppSpacing.md),
             TextField(
               controller: noteController,
               maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Handoff Note (Optional)',
-                hintText:
-                    'Share relevant experience, EHR readiness, or arrival time...',
+              decoration: InputDecoration(
+                labelText: l10n.handoffNoteLabel,
+                hintText: l10n.handoffNoteHint,
                 alignLabelWithHint: true,
               ),
             ),
@@ -68,11 +70,11 @@ class AppointmentDetailScreen extends ConsumerWidget {
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Submit Request'),
+            child: Text(l10n.submitRequest),
           ),
         ],
       ),
@@ -98,8 +100,7 @@ class AppointmentDetailScreen extends ConsumerWidget {
 
     result.when(
       success: (_) => context.showSnackBar(
-        'Request sent to ${appointment.ownerDoctor.fullName}! '
-        'You will be notified upon confirmation.',
+        l10n.requestSentMessage(appointment.ownerDoctor.fullName),
       ),
       failure: (error) => context.showSnackBar(error.message, isError: true),
     );
@@ -111,6 +112,7 @@ class AppointmentDetailScreen extends ConsumerWidget {
     SharedAppointment appointment,
     TransferRequest request,
   ) async {
+    final l10n = context.l10n;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -119,20 +121,21 @@ class AppointmentDetailScreen extends ConsumerWidget {
           color: AppColors.success,
           size: 36,
         ),
-        title: const Text('Confirm Selected Doctor?'),
+        title: Text(l10n.confirmSelectedDoctorTitle),
         content: Text(
-          'Confirm ${request.requestingDoctor.fullName} to take over '
-          '"${appointment.title}"?\n\n'
-          'Both doctors will immediately receive confirmation notifications.',
+          l10n.confirmSelectedDoctorContent(
+            request.requestingDoctor.fullName,
+            appointment.title,
+          ),
         ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Confirm Doctor'),
+            child: Text(l10n.confirmDoctorButton),
           ),
         ],
       ),
@@ -154,9 +157,7 @@ class AppointmentDetailScreen extends ConsumerWidget {
     }
 
     result.when(
-      success: (_) => context.showSnackBar(
-        'Transfer confirmed! Both doctors have received confirmation.',
-      ),
+      success: (_) => context.showSnackBar(l10n.transferConfirmedMessage),
       failure: (error) => context.showSnackBar(error.message, isError: true),
     );
   }
@@ -186,26 +187,28 @@ class AppointmentDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final localeCode = Localizations.localeOf(context).languageCode;
     final asyncState = ref.watch(appointmentsViewModelProvider);
 
     return asyncState.when(
       loading: () => Scaffold(
-        appBar: AppBar(title: const Text('Appointment Details')),
+        appBar: AppBar(title: Text(l10n.appointmentDetailsTitle)),
         body: const LoadingCardList(),
       ),
       error: (error, _) => Scaffold(
-        appBar: AppBar(title: const Text('Appointment Details')),
+        appBar: AppBar(title: Text(l10n.appointmentDetailsTitle)),
         body: Center(child: Text(error.toString())),
       ),
       data: (data) {
         final appointment = data.findById(appointmentId);
         if (appointment == null) {
           return Scaffold(
-            appBar: AppBar(title: const Text('Appointment Details')),
-            body: const EmptyStateView(
+            appBar: AppBar(title: Text(l10n.appointmentDetailsTitle)),
+            body: EmptyStateView(
               icon: Icons.event_busy_rounded,
-              title: 'Appointment not found',
-              subtitle: 'This shift may have been removed or archived.',
+              title: l10n.appointmentNotFoundTitle,
+              subtitle: l10n.appointmentNotFoundSubtitle,
             ),
           );
         }
@@ -216,12 +219,12 @@ class AppointmentDetailScreen extends ConsumerWidget {
             appointment.acceptedDoctor?.id == currentDoctor.id;
         final hasRequested = appointment.hasRequestFrom(currentDoctor.id);
         final status = appointment.status;
-        final dateText = DateFormat('EEEE, MMMM d, yyyy')
+        final dateText = DateFormat('EEEE, MMMM d, yyyy', localeCode)
             .format(appointment.date);
 
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Appointment Details'),
+            title: Text(l10n.appointmentDetailsTitle),
           ),
           body: ListView(
             padding: const EdgeInsets.fromLTRB(
@@ -243,21 +246,21 @@ class AppointmentDetailScreen extends ConsumerWidget {
                         runSpacing: AppSpacing.xs,
                         children: <Widget>[
                           StatusBadge(
-                            label: appointment.specialty.label,
+                            label: appointment.specialty.localizedLabel(l10n),
                             icon: appointment.specialty.icon,
                             backgroundColor:
                                 context.colorScheme.surfaceContainerHigh,
                             foregroundColor: context.colorScheme.primary,
                           ),
                           StatusBadge(
-                            label: status.label,
+                            label: status.localizedLabel(l10n),
                             icon: status.icon,
                             backgroundColor: status.backgroundColor,
                             foregroundColor: status.foregroundColor,
                           ),
                           if (appointment.isUrgent)
-                            const StatusBadge(
-                              label: 'Urgent',
+                            StatusBadge(
+                              label: l10n.urgentBadge,
                               icon: Icons.bolt_rounded,
                               backgroundColor: AppColors.errorContainer,
                               foregroundColor: AppColors.onErrorContainer,
@@ -277,8 +280,8 @@ class AppointmentDetailScreen extends ConsumerWidget {
                           Expanded(
                             child: _HighlightPill(
                               icon: Icons.payments_rounded,
-                              label: 'Compensation',
-                              value: appointment.formattedCompensation,
+                              label: l10n.compensationLabel,
+                              value: appointment.localizedCompensation(l10n),
                               backgroundColor: AppColors.secondaryContainer,
                               foregroundColor: AppColors.onSecondaryContainer,
                             ),
@@ -287,8 +290,8 @@ class AppointmentDetailScreen extends ConsumerWidget {
                           Expanded(
                             child: _HighlightPill(
                               icon: Icons.groups_rounded,
-                              label: 'Patient Load',
-                              value: '${appointment.patientCount} patients',
+                              label: l10n.patientLoadLabel,
+                              value: l10n.patientsCount(appointment.patientCount),
                               backgroundColor: AppColors.primaryContainer,
                               foregroundColor: AppColors.onPrimaryContainer,
                             ),
@@ -326,16 +329,17 @@ class AppointmentDetailScreen extends ConsumerWidget {
                           children: <Widget>[
                             Text(
                               isAcceptedByMe
-                                  ? 'You are confirmed to cover this shift'
-                                  : 'Coverage Confirmed',
+                                  ? l10n.youConfirmedCoverage
+                                  : l10n.coverageConfirmed,
                               style: context.textTheme.titleSmall?.copyWith(
                                 color: AppColors.onSuccessContainer,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                             Text(
-                              'Covering Doctor: '
-                              '${appointment.acceptedDoctor!.fullName}',
+                              l10n.coveringDoctorLabel(
+                                appointment.acceptedDoctor!.fullName,
+                              ),
                               style: context.textTheme.bodySmall?.copyWith(
                                 color: AppColors.onSuccessContainer,
                               ),
@@ -345,7 +349,7 @@ class AppointmentDetailScreen extends ConsumerWidget {
                       ),
                       if (isOwner)
                         IconButton.filledTonal(
-                          tooltip: 'Message Covering Doctor',
+                          tooltip: l10n.messageCoveringDoctor,
                           onPressed: () => _contactDoctor(
                             context,
                             ref,
@@ -384,8 +388,9 @@ class AppointmentDetailScreen extends ConsumerWidget {
                             ),
                             const SizedBox(width: AppSpacing.xs),
                             Text(
-                              'Incoming Requests '
-                              '(${appointment.pendingRequests.length})',
+                              l10n.incomingRequestsCount(
+                                appointment.pendingRequests.length,
+                              ),
                               style: context.textTheme.titleMedium?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
@@ -415,7 +420,7 @@ class AppointmentDetailScreen extends ConsumerWidget {
                               }
                               result.when(
                                 success: (_) =>
-                                    context.showSnackBar('Request declined.'),
+                                    context.showSnackBar(l10n.requestDeclined),
                                 failure: (error) => context.showSnackBar(
                                   error.message,
                                   isError: true,
@@ -446,7 +451,7 @@ class AppointmentDetailScreen extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text(
-                        'Location & Schedule',
+                        l10n.locationAndSchedule,
                         style: context.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
@@ -478,7 +483,7 @@ class AppointmentDetailScreen extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text(
-                        'Original Doctor',
+                        l10n.originalDoctor,
                         style: context.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
@@ -511,8 +516,8 @@ class AppointmentDetailScreen extends ConsumerWidget {
                                     ),
                                     if (isOwner) ...<Widget>[
                                       const SizedBox(width: 6),
-                                      const StatusBadge(
-                                        label: 'You',
+                                      StatusBadge(
+                                        label: l10n.youBadge,
                                         backgroundColor:
                                             AppColors.primaryContainer,
                                         foregroundColor:
@@ -523,7 +528,7 @@ class AppointmentDetailScreen extends ConsumerWidget {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  '${appointment.ownerDoctor.specialty.label} '
+                                  '${appointment.ownerDoctor.specialty.localizedLabel(l10n)} '
                                   '• ${appointment.ownerDoctor.hospital}',
                                   style: context.textTheme.bodySmall?.copyWith(
                                     color: context.colorScheme.onSurfaceVariant,
@@ -539,9 +544,13 @@ class AppointmentDetailScreen extends ConsumerWidget {
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
-                                      '${appointment.ownerDoctor.rating} '
-                                      '(${appointment.ownerDoctor.reviewCount} reviews) • '
-                                      '${appointment.ownerDoctor.yearsOfExperience} yrs exp',
+                                      l10n.reviewsAndExp(
+                                        appointment.ownerDoctor.rating
+                                            .toString(),
+                                        appointment.ownerDoctor.reviewCount,
+                                        appointment
+                                            .ownerDoctor.yearsOfExperience,
+                                      ),
                                       style:
                                           context.textTheme.bodySmall?.copyWith(
                                         color: context
@@ -569,7 +578,7 @@ class AppointmentDetailScreen extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text(
-                        'Required Qualifications',
+                        l10n.requiredQualifications,
                         style: context.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
@@ -592,7 +601,7 @@ class AppointmentDetailScreen extends ConsumerWidget {
                       ),
                       const Divider(height: AppSpacing.lg),
                       Text(
-                        'Appointment Overview',
+                        l10n.appointmentOverview,
                         style: context.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
@@ -662,7 +671,7 @@ class AppointmentDetailScreen extends ConsumerWidget {
                               appointment,
                             ),
                             icon: const Icon(Icons.chat_bubble_outline_rounded),
-                            label: const Text('Contact'),
+                            label: Text(l10n.contactButton),
                           ),
                         ),
                         const SizedBox(width: AppSpacing.sm),
@@ -689,10 +698,10 @@ class AppointmentDetailScreen extends ConsumerWidget {
                             ),
                             label: Text(
                               isAcceptedByMe
-                                  ? 'Confirmed'
+                                  ? l10n.statusConfirmed
                                   : hasRequested
-                                      ? 'Request Pending'
-                                      : 'Register to Take Over',
+                                      ? l10n.requestPending
+                                      : l10n.registerToTakeOver,
                             ),
                           ),
                         ),
@@ -827,6 +836,7 @@ class _CandidateRequestTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final candidate = request.requestingDoctor;
 
     return Container(
@@ -868,7 +878,7 @@ class _CandidateRequestTile extends StatelessWidget {
                 ),
               ),
               IconButton(
-                tooltip: 'Message Doctor',
+                tooltip: l10n.messageDoctorTooltip,
                 onPressed: onMessage,
                 icon: const Icon(Icons.chat_bubble_outline_rounded),
               ),
@@ -890,7 +900,7 @@ class _CandidateRequestTile extends StatelessWidget {
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(0, 42),
                   ),
-                  child: const Text('Decline'),
+                  child: Text(l10n.declineButton),
                 ),
               ),
               const SizedBox(width: AppSpacing.xs),
@@ -902,7 +912,7 @@ class _CandidateRequestTile extends StatelessWidget {
                     minimumSize: const Size(0, 42),
                   ),
                   icon: const Icon(Icons.check_rounded, size: 18),
-                  label: const Text('Confirm Doctor'),
+                  label: Text(l10n.confirmDoctorButton),
                 ),
               ),
             ],

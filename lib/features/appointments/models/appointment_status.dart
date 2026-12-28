@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:doctor_in_hou/core/theme/app_colors.dart';
+import 'package:doctor_in_hou/l10n/app_localizations.dart';
 
 /// Lifecycle status of a shared medical appointment.
 enum AppointmentStatus {
@@ -53,6 +54,16 @@ enum AppointmentStatus {
   final IconData icon;
   final Color backgroundColor;
   final Color foregroundColor;
+
+  String localizedLabel(AppLocalizations l10n) {
+    return switch (this) {
+      AppointmentStatus.open => l10n.statusOpen,
+      AppointmentStatus.pendingReview => l10n.statusPendingReview,
+      AppointmentStatus.confirmed => l10n.statusConfirmed,
+      AppointmentStatus.completed => l10n.statusCompleted,
+      AppointmentStatus.cancelled => l10n.statusCancelled,
+    };
+  }
 
   String toJson() => apiValue;
 

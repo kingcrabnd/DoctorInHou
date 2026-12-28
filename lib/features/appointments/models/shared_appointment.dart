@@ -4,6 +4,7 @@ import 'package:doctor_in_hou/features/appointments/models/appointment_status.da
 import 'package:doctor_in_hou/features/appointments/models/doctor_profile.dart';
 import 'package:doctor_in_hou/features/appointments/models/medical_specialty.dart';
 import 'package:doctor_in_hou/features/appointments/models/transfer_request.dart';
+import 'package:doctor_in_hou/l10n/app_localizations.dart';
 
 /// Request DTO sent when publishing a new shared appointment (`POST /appointments`).
 @immutable
@@ -194,6 +195,14 @@ class SharedAppointment {
   String get formattedCompensation {
     if (compensationAmount == null || compensationAmount == 0) {
       return 'Peer Exchange';
+    }
+    final amount = compensationAmount!.toStringAsFixed(0);
+    return '\$$amount $compensationCurrency';
+  }
+
+  String localizedCompensation(AppLocalizations l10n) {
+    if (compensationAmount == null || compensationAmount == 0) {
+      return l10n.peerExchange;
     }
     final amount = compensationAmount!.toStringAsFixed(0);
     return '\$$amount $compensationCurrency';

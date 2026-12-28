@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:doctor_in_hou/core/config/app_config.dart';
+import 'package:doctor_in_hou/core/l10n/locale_controller.dart';
 import 'package:doctor_in_hou/core/theme/app_colors.dart';
 import 'package:doctor_in_hou/core/theme/app_spacing.dart';
 import 'package:doctor_in_hou/core/utils/extensions/build_context_ext.dart';
@@ -64,72 +65,78 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       }
     });
 
+    final currentLang = Localizations.localeOf(context).languageCode;
+
     return Scaffold(
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    // Brand Mark
-                    Center(
-                      child: Container(
-                        width: 72,
-                        height: 72,
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: <Color>[
-                              AppColors.primary,
-                              AppColors.secondary,
-                            ],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(AppRadius.xl),
-                          boxShadow: <BoxShadow>[
-                            BoxShadow(
-                              color: AppColors.primary.withValues(alpha: 0.22),
-                              blurRadius: 16,
-                              offset: const Offset(0, 6),
+        child: Stack(
+          children: <Widget>[
+            Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        const SizedBox(height: AppSpacing.lg),
+                        // Brand Mark
+                        Center(
+                          child: Container(
+                            width: 72,
+                            height: 72,
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: <Color>[
+                                  AppColors.primary,
+                                  AppColors.secondary,
+                                ],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                              borderRadius: BorderRadius.circular(AppRadius.xl),
+                              boxShadow: <BoxShadow>[
+                                BoxShadow(
+                                  color:
+                                      AppColors.primary.withValues(alpha: 0.22),
+                                  blurRadius: 16,
+                                  offset: const Offset(0, 6),
+                                ),
+                              ],
                             ),
-                          ],
+                            child: const Icon(
+                              Icons.medical_services_rounded,
+                              size: 38,
+                              color: Colors.white,
+                            ),
+                          ),
                         ),
-                        child: const Icon(
-                          Icons.medical_services_rounded,
-                          size: 38,
-                          color: Colors.white,
+                        const SizedBox(height: AppSpacing.md),
+                        Text(
+                          'Doctor Connect',
+                          style: context.textTheme.labelLarge?.copyWith(
+                            color: AppColors.primary,
+                            letterSpacing: 0.6,
+                          ),
+                          textAlign: TextAlign.center,
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    Text(
-                      'Doctor Connect',
-                      style: context.textTheme.labelLarge?.copyWith(
-                        color: AppColors.primary,
-                        letterSpacing: 0.6,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      l10n.loginTitle,
-                      style: context.textTheme.headlineMedium,
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      'Verified peer-to-peer medical shift sharing for clinicians.',
-                      style: context.textTheme.bodyMedium?.copyWith(
-                        color: context.colorScheme.onSurfaceVariant,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: AppSpacing.xl),
+                        const SizedBox(height: 4),
+                        Text(
+                          l10n.loginTitle,
+                          style: context.textTheme.headlineMedium,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          l10n.loginTagline,
+                          style: context.textTheme.bodyMedium?.copyWith(
+                            color: context.colorScheme.onSurfaceVariant,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: AppSpacing.xl),
 
                     // Credentials Card
                     Card(
@@ -185,27 +192,54 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                     ),
 
-                    if (config.useMockData) ...<Widget>[
-                      const SizedBox(height: AppSpacing.md),
-                      OutlinedButton.icon(
-                        onPressed: authState.isLoading ? null : _demoSignIn,
-                        icon: const Icon(Icons.verified_user_outlined),
-                        label: const Text('Continue as Dr. Nguyen (Demo)'),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      Text(
-                        l10n.demoHint,
-                        textAlign: TextAlign.center,
-                        style: context.textTheme.bodySmall?.copyWith(
-                          color: context.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ],
+                        if (config.useMockData) ...<Widget>[
+                          const SizedBox(height: AppSpacing.md),
+                          OutlinedButton.icon(
+                            onPressed: authState.isLoading ? null : _demoSignIn,
+                            icon: const Icon(Icons.verified_user_outlined),
+                            label: Text(l10n.continueAsDemoDoctor),
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          Text(
+                            l10n.demoHint,
+                            textAlign: TextAlign.center,
+                            style: context.textTheme.bodySmall?.copyWith(
+                              color: context.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
+            // Quick VI / EN language toggle
+            Positioned(
+              top: AppSpacing.sm,
+              right: AppSpacing.md,
+              child: SegmentedButton<String>(
+                showSelectedIcon: false,
+                style: ButtonStyle(
+                  visualDensity: VisualDensity.compact,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  padding: WidgetStateProperty.all(
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  ),
+                ),
+                segments: const <ButtonSegment<String>>[
+                  ButtonSegment<String>(value: 'vi', label: Text('VI')),
+                  ButtonSegment<String>(value: 'en', label: Text('EN')),
+                ],
+                selected: <String>{currentLang == 'en' ? 'en' : 'vi'},
+                onSelectionChanged: (selection) {
+                  ref
+                      .read(localeControllerProvider.notifier)
+                      .setLocale(Locale(selection.first));
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );

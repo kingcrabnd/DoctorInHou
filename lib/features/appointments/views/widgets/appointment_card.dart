@@ -25,7 +25,11 @@ class AppointmentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dateText = DateFormat('EEE, MMM d').format(appointment.date);
+    final l10n = context.l10n;
+    final localeCode = Localizations.localeOf(context).languageCode;
+    final dateText = DateFormat('EEE, MMM d', localeCode).format(
+      appointment.date,
+    );
     final status = appointment.status;
 
     return Card(
@@ -59,7 +63,7 @@ class AppointmentCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          appointment.specialty.label,
+                          appointment.specialty.localizedLabel(l10n),
                           style: context.textTheme.labelSmall?.copyWith(
                             color: context.colorScheme.primary,
                             fontWeight: FontWeight.w700,
@@ -70,8 +74,8 @@ class AppointmentCard extends StatelessWidget {
                   ),
                   if (appointment.isUrgent) ...<Widget>[
                     const SizedBox(width: AppSpacing.xs),
-                    const StatusBadge(
-                      label: 'Urgent',
+                    StatusBadge(
+                      label: l10n.urgentBadge,
                       icon: Icons.bolt_rounded,
                       backgroundColor: AppColors.errorContainer,
                       foregroundColor: AppColors.onErrorContainer,
@@ -79,7 +83,7 @@ class AppointmentCard extends StatelessWidget {
                   ],
                   const Spacer(),
                   StatusBadge(
-                    label: status.label,
+                    label: status.localizedLabel(l10n),
                     icon: status.icon,
                     backgroundColor: status.backgroundColor,
                     foregroundColor: status.foregroundColor,
@@ -145,7 +149,7 @@ class AppointmentCard extends StatelessWidget {
                               const SizedBox(width: 3),
                               Text(
                                 '${appointment.ownerDoctor.rating} '
-                                '• ${appointment.patientCount} patients',
+                                '• ${l10n.patientsCount(appointment.patientCount)}',
                                 style: context.textTheme.bodySmall?.copyWith(
                                   color: context.colorScheme.onSurfaceVariant,
                                 ),
@@ -169,7 +173,7 @@ class AppointmentCard extends StatelessWidget {
                             borderRadius: BorderRadius.circular(AppRadius.md),
                           ),
                           child: Text(
-                            appointment.formattedCompensation,
+                            appointment.localizedCompensation(l10n),
                             style: context.textTheme.labelMedium?.copyWith(
                               color: AppColors.onSecondaryContainer,
                               fontWeight: FontWeight.w700,

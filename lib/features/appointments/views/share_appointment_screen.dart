@@ -74,14 +74,15 @@ class _ShareAppointmentScreenState
   }
 
   bool _validateCurrentStep() {
+    final l10n = context.l10n;
     if (_currentStep == 0) {
       if (_titleController.text.trim().isEmpty) {
-        context.showSnackBar('Please enter an appointment title.', isError: true);
+        context.showSnackBar(l10n.validationTitleRequired, isError: true);
         return false;
       }
       if (_descriptionController.text.trim().length < 10) {
         context.showSnackBar(
-          'Please provide a brief clinical description (at least 10 characters).',
+          l10n.validationDescriptionMin,
           isError: true,
         );
         return false;
@@ -94,14 +95,14 @@ class _ShareAppointmentScreenState
       final endMinutes = _endTime.hour * 60 + _endTime.minute;
       if (endMinutes <= startMinutes) {
         context.showSnackBar(
-          'End time must be later than start time.',
+          l10n.validationEndTimeAfterStart,
           isError: true,
         );
         return false;
       }
       if (_locationNameController.text.trim().isEmpty) {
         context.showSnackBar(
-          'Please enter the clinic or hospital name.',
+          l10n.validationLocationRequired,
           isError: true,
         );
         return false;
@@ -168,6 +169,8 @@ class _ShareAppointmentScreenState
   }
 
   Future<void> _publish() async {
+    final l10n = context.l10n;
+    final localeCode = Localizations.localeOf(context).languageCode;
     final parsedComp = double.tryParse(_compensationController.text.trim());
     final confirmed = await showDialog<bool>(
       context: context,
@@ -177,21 +180,22 @@ class _ShareAppointmentScreenState
           color: AppColors.primary,
           size: 32,
         ),
-        title: const Text('Publish Shared Appointment?'),
+        title: Text(l10n.publishDialogTitle),
         content: Text(
-          'Your ${_selectedSpecialty.label} shift at '
-          '${_locationNameController.text.trim()} on '
-          '${DateFormat('EEE, MMM d').format(_selectedDate)} '
-          'will be visible to verified doctors.',
+          l10n.publishDialogContent(
+            _selectedSpecialty.localizedLabel(l10n),
+            _locationNameController.text.trim(),
+            DateFormat('EEE, MMM d', localeCode).format(_selectedDate),
+          ),
         ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Review Again'),
+            child: Text(l10n.reviewAgain),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Publish Now'),
+            child: Text(l10n.publishNow),
           ),
         ],
       ),
@@ -250,25 +254,22 @@ class _ShareAppointmentScreenState
           color: AppColors.success,
           size: 40,
         ),
-        title: const Text('Appointment Published!'),
-        content: const Text(
-          'Verified doctors matching your specialty can now discover this '
-          'case and submit coverage requests.',
-        ),
+        title: Text(l10n.publishedSuccessTitle),
+        content: Text(l10n.publishedSuccessContent),
         actions: <Widget>[
           TextButton(
             onPressed: () {
               Navigator.of(dialogContext).pop();
               context.go(RoutePaths.home);
             },
-            child: const Text('Back to Home'),
+            child: Text(l10n.backToHome),
           ),
           FilledButton(
             onPressed: () {
               Navigator.of(dialogContext).pop();
               context.go(RoutePaths.appointmentDetailLocation(created.id));
             },
-            child: const Text('View Appointment'),
+            child: Text(l10n.viewAppointment),
           ),
         ],
       ),
@@ -284,9 +285,10 @@ class _ShareAppointmentScreenState
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Share an Appointment'),
+        title: Text(l10n.shareAnAppointment),
       ),
       body: Column(
         children: <Widget>[
@@ -338,7 +340,7 @@ class _ShareAppointmentScreenState
                     Expanded(
                       child: OutlinedButton(
                         onPressed: _previousStep,
-                        child: const Text('Back'),
+                        child: Text(l10n.backButton),
                       ),
                     ),
                     const SizedBox(width: AppSpacing.sm),
@@ -362,10 +364,10 @@ class _ShareAppointmentScreenState
                             ),
                       label: Text(
                         _isPublishing
-                            ? 'Publishing...'
+                            ? l10n.publishingButton
                             : (_currentStep < 2
-                                ? 'Continue'
-                                : 'Publish Appointment'),
+                                ? l10n.continueButton
+                                : l10n.publishAppointmentButton),
                       ),
                     ),
                   ),
@@ -379,13 +381,14 @@ class _ShareAppointmentScreenState
   }
 
   Widget _buildStepClinical(BuildContext context) {
+    final l10n = context.l10n;
     return Column(
       key: const ValueKey<int>(0),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         _FormSectionCard(
-          title: 'Medical Specialty',
-          subtitle: 'Select the clinical specialty required for this block.',
+          title: l10n.medicalSpecialtyTitle,
+          subtitle: l10n.medicalSpecialtySubtitle,
           child: Wrap(
             spacing: AppSpacing.xs,
             runSpacing: AppSpacing.xs,
@@ -393,7 +396,7 @@ class _ShareAppointmentScreenState
               for (final specialty in MedicalSpecialty.values)
                 ChoiceChip(
                   avatar: Icon(specialty.icon, size: 16),
-                  label: Text(specialty.label),
+                  label: Text(specialty.localizedLabel(l10n)),
                   selected: _selectedSpecialty == specialty,
                   onSelected: (_) =>
                       setState(() => _selectedSpecialty = specialty),
@@ -403,26 +406,25 @@ class _ShareAppointmentScreenState
         ),
         const SizedBox(height: AppSpacing.md),
         _FormSectionCard(
-          title: 'Appointment Details',
+          title: l10n.appointmentDetailsSection,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               TextField(
                 controller: _titleController,
                 textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
-                  labelText: 'Appointment Title',
-                  hintText: 'e.g., Morning Cardiology Follow-Up Clinic',
+                decoration: InputDecoration(
+                  labelText: l10n.appointmentTitleLabel,
+                  hintText: l10n.appointmentTitleHint,
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
               TextField(
                 controller: _descriptionController,
                 maxLines: 4,
-                decoration: const InputDecoration(
-                  labelText: 'Clinical Description',
-                  hintText:
-                      'Summarize patient profile, case complexity, and EHR prep...',
+                decoration: InputDecoration(
+                  labelText: l10n.clinicalDescriptionLabel,
+                  hintText: l10n.clinicalDescriptionHint,
                   alignLabelWithHint: true,
                 ),
               ),
@@ -431,7 +433,7 @@ class _ShareAppointmentScreenState
                 children: <Widget>[
                   Expanded(
                     child: Text(
-                      'Estimated Patients: $_patientCount',
+                      l10n.estimatedPatients(_patientCount),
                       style: context.textTheme.titleSmall,
                     ),
                   ),
@@ -453,8 +455,8 @@ class _ShareAppointmentScreenState
               const SizedBox(height: AppSpacing.xs),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Mark as Urgent Coverage'),
-                subtitle: const Text('Highlight for faster peer response'),
+                title: Text(l10n.markAsUrgent),
+                subtitle: Text(l10n.markAsUrgentSubtitle),
                 value: _isUrgent,
                 onChanged: (value) => setState(() => _isUrgent = value),
               ),
@@ -463,8 +465,8 @@ class _ShareAppointmentScreenState
         ),
         const SizedBox(height: AppSpacing.md),
         _FormSectionCard(
-          title: 'Required Qualifications',
-          subtitle: 'Choose credentials expected from the covering doctor.',
+          title: l10n.requiredQualifications,
+          subtitle: l10n.requiredQualificationsSubtitle,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -497,15 +499,15 @@ class _ShareAppointmentScreenState
                   Expanded(
                     child: TextField(
                       controller: _customQualController,
-                      decoration: const InputDecoration(
-                        hintText: 'Add custom qualification...',
+                      decoration: InputDecoration(
+                        hintText: l10n.addCustomQualificationHint,
                       ),
                       onSubmitted: (_) => _addCustomQualification(),
                     ),
                   ),
                   const SizedBox(width: AppSpacing.xs),
                   IconButton.filledTonal(
-                    tooltip: 'Add',
+                    tooltip: l10n.addTooltip,
                     onPressed: _addCustomQualification,
                     icon: const Icon(Icons.add_rounded),
                   ),
@@ -519,18 +521,21 @@ class _ShareAppointmentScreenState
   }
 
   Widget _buildStepScheduleLocation(BuildContext context) {
+    final l10n = context.l10n;
+    final localeCode = Localizations.localeOf(context).languageCode;
     return Column(
       key: const ValueKey<int>(1),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         _FormSectionCard(
-          title: 'Date & Time Window',
+          title: l10n.dateAndTimeWindow,
           child: Column(
             children: <Widget>[
               _PickerTile(
                 icon: Icons.calendar_today_rounded,
-                label: 'Appointment Date',
-                value: DateFormat('EEEE, MMM d, yyyy').format(_selectedDate),
+                label: l10n.appointmentDateLabel,
+                value: DateFormat('EEEE, MMM d, yyyy', localeCode)
+                    .format(_selectedDate),
                 onTap: _pickDate,
               ),
               const SizedBox(height: AppSpacing.sm),
@@ -539,7 +544,7 @@ class _ShareAppointmentScreenState
                   Expanded(
                     child: _PickerTile(
                       icon: Icons.schedule_rounded,
-                      label: 'Start Time',
+                      label: l10n.startTimeLabel,
                       value: _formatTime(_startTime),
                       onTap: () => _pickTime(isStart: true),
                     ),
@@ -548,7 +553,7 @@ class _ShareAppointmentScreenState
                   Expanded(
                     child: _PickerTile(
                       icon: Icons.schedule_outlined,
-                      label: 'End Time',
+                      label: l10n.endTimeLabel,
                       value: _formatTime(_endTime),
                       onTap: () => _pickTime(isStart: false),
                     ),
@@ -560,31 +565,31 @@ class _ShareAppointmentScreenState
         ),
         const SizedBox(height: AppSpacing.md),
         _FormSectionCard(
-          title: 'Clinic or Hospital Location',
+          title: l10n.clinicOrHospitalLocation,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               TextField(
                 controller: _locationNameController,
                 textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
-                  labelText: 'Hospital / Clinic Name',
-                  hintText: 'e.g., University Medical Center — Wing B',
-                  prefixIcon: Icon(Icons.local_hospital_rounded),
+                decoration: InputDecoration(
+                  labelText: l10n.hospitalClinicNameLabel,
+                  hintText: l10n.hospitalClinicNameHint,
+                  prefixIcon: const Icon(Icons.local_hospital_rounded),
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
               TextField(
                 controller: _locationAddressController,
                 textInputAction: TextInputAction.done,
-                decoration: const InputDecoration(
-                  labelText: 'Street Address (Optional)',
-                  hintText: 'e.g., 215 Hong Bang, District 5',
-                  prefixIcon: Icon(Icons.location_on_outlined),
+                decoration: InputDecoration(
+                  labelText: l10n.streetAddressOptionalLabel,
+                  hintText: l10n.streetAddressHint,
+                  prefixIcon: const Icon(Icons.location_on_outlined),
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
-              Text('City', style: context.textTheme.labelLarge),
+              Text(l10n.cityLabel, style: context.textTheme.labelLarge),
               const SizedBox(height: AppSpacing.xs),
               Wrap(
                 spacing: AppSpacing.xs,
@@ -606,35 +611,37 @@ class _ShareAppointmentScreenState
   }
 
   Widget _buildStepCompensationReview(BuildContext context) {
+    final l10n = context.l10n;
+    final localeCode = Localizations.localeOf(context).languageCode;
     final compText = _compensationController.text.trim();
-    final compDisplay = compText.isEmpty ? 'Peer Exchange' : '\$$compText USD';
+    final compDisplay = compText.isEmpty ? l10n.peerExchange : '\$$compText USD';
 
     return Column(
       key: const ValueKey<int>(2),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         _FormSectionCard(
-          title: 'Compensation & Notes',
-          subtitle: 'Leave compensation blank for mutual peer shift exchange.',
+          title: l10n.compensationAndNotes,
+          subtitle: l10n.compensationSubtitle,
           child: Column(
             children: <Widget>[
               TextField(
                 controller: _compensationController,
                 keyboardType: TextInputType.number,
                 onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  labelText: 'Compensation (USD)',
-                  hintText: 'e.g., 380',
-                  prefixIcon: Icon(Icons.payments_outlined),
+                decoration: InputDecoration(
+                  labelText: l10n.compensationUsdLabel,
+                  hintText: l10n.compensationUsdHint,
+                  prefixIcon: const Icon(Icons.payments_outlined),
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
               TextField(
                 controller: _notesController,
                 maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Additional Handoff Notes (Optional)',
-                  hintText: 'Parking details, nurse support, dress code, EHR...',
+                decoration: InputDecoration(
+                  labelText: l10n.additionalNotesLabel,
+                  hintText: l10n.additionalNotesHint,
                   alignLabelWithHint: true,
                 ),
               ),
@@ -659,7 +666,7 @@ class _ShareAppointmentScreenState
                     ),
                     const SizedBox(width: AppSpacing.xs),
                     Text(
-                      'Ready to Publish Summary',
+                      l10n.readyToPublishSummary,
                       style: context.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -667,26 +674,32 @@ class _ShareAppointmentScreenState
                   ],
                 ),
                 const Divider(height: AppSpacing.lg),
-                _SummaryRow(label: 'Title', value: _titleController.text.trim()),
                 _SummaryRow(
-                  label: 'Specialty',
-                  value: _selectedSpecialty.label,
+                  label: l10n.summaryTitle,
+                  value: _titleController.text.trim(),
                 ),
                 _SummaryRow(
-                  label: 'Schedule',
+                  label: l10n.summarySpecialty,
+                  value: _selectedSpecialty.localizedLabel(l10n),
+                ),
+                _SummaryRow(
+                  label: l10n.summarySchedule,
                   value:
-                      '${DateFormat('EEE, MMM d').format(_selectedDate)} • '
+                      '${DateFormat('EEE, MMM d', localeCode).format(_selectedDate)} • '
                       '${_formatTime(_startTime)} – ${_formatTime(_endTime)}',
                 ),
                 _SummaryRow(
-                  label: 'Location',
+                  label: l10n.summaryLocation,
                   value:
                       '${_locationNameController.text.trim()} ($_selectedCity)',
                 ),
-                _SummaryRow(label: 'Patients', value: '$_patientCount patients'),
-                _SummaryRow(label: 'Compensation', value: compDisplay),
                 _SummaryRow(
-                  label: 'Qualifications',
+                  label: l10n.summaryPatients,
+                  value: l10n.patientsCount(_patientCount),
+                ),
+                _SummaryRow(label: l10n.summaryCompensation, value: compDisplay),
+                _SummaryRow(
+                  label: l10n.summaryQualifications,
                   value: _selectedQualifications.join(', '),
                 ),
               ],
@@ -705,7 +718,12 @@ class _StepProgressHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const labels = <String>['Clinical', 'Schedule', 'Review'];
+    final l10n = context.l10n;
+    final labels = <String>[
+      l10n.stepClinical,
+      l10n.stepSchedule,
+      l10n.stepReview,
+    ];
 
     return Row(
       children: <Widget>[

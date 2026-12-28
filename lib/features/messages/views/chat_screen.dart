@@ -73,15 +73,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final localeCode = Localizations.localeOf(context).languageCode;
     final asyncState = ref.watch(messagesViewModelProvider);
 
     return asyncState.when(
       loading: () => Scaffold(
-        appBar: AppBar(title: const Text('Chat')),
+        appBar: AppBar(title: Text(l10n.chatTitle)),
         body: const Center(child: CircularProgressIndicator()),
       ),
       error: (error, _) => Scaffold(
-        appBar: AppBar(title: const Text('Chat')),
+        appBar: AppBar(title: Text(l10n.chatTitle)),
         body: ErrorView(
           message: error.toString(),
           onRetry: () => ref.invalidate(messagesViewModelProvider),
@@ -92,11 +94,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
         if (conversation == null) {
           return Scaffold(
-            appBar: AppBar(title: const Text('Chat')),
-            body: const EmptyStateView(
+            appBar: AppBar(title: Text(l10n.chatTitle)),
+            body: EmptyStateView(
               icon: Icons.chat_bubble_outline_rounded,
-              title: 'Conversation not found',
-              subtitle: 'Return to Messages to open an active thread.',
+              title: l10n.conversationNotFoundTitle,
+              subtitle: l10n.conversationNotFoundSubtitle,
             ),
           );
         }
@@ -128,7 +130,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         overflow: TextOverflow.ellipsis,
                       ),
                       Text(
-                        '${peer.specialty.label} • ${peer.hospital}',
+                        '${peer.specialty.localizedLabel(l10n)} • ${peer.hospital}',
                         style: context.textTheme.labelSmall?.copyWith(
                           color: context.colorScheme.onSurfaceVariant,
                         ),
@@ -249,7 +251,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                               mainAxisSize: MainAxisSize.min,
                               children: <Widget>[
                                 Text(
-                                  DateFormat('h:mm a').format(message.sentAt),
+                                  DateFormat('h:mm a', localeCode)
+                                      .format(message.sentAt),
                                   style: context.textTheme.labelSmall?.copyWith(
                                     fontSize: 11,
                                     color: isMe
@@ -302,7 +305,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                           textInputAction: TextInputAction.send,
                           onSubmitted: (_) => _sendMessage(),
                           decoration: InputDecoration(
-                            hintText: 'Write a clinical handoff message...',
+                            hintText: l10n.chatComposerHint,
                             contentPadding: const EdgeInsets.symmetric(
                               horizontal: AppSpacing.md,
                               vertical: AppSpacing.sm,
@@ -319,7 +322,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       ),
                       const SizedBox(width: AppSpacing.xs),
                       IconButton.filled(
-                        tooltip: 'Send',
+                        tooltip: l10n.sendTooltip,
                         onPressed: _isSending ? null : _sendMessage,
                         icon: _isSending
                             ? const SizedBox(
