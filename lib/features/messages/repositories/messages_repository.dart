@@ -1,28 +1,151 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:doctor_in_hou/features/appointments/repositories/appointment_repository.dart';
+import 'package:doctor_in_hou/core/config/app_config.dart';
+import 'package:doctor_in_hou/core/constants/api_endpoints.dart';
+import 'package:doctor_in_hou/core/error/app_exception.dart';
+import 'package:doctor_in_hou/core/error/error_handler.dart';
+import 'package:doctor_in_hou/core/error/result.dart';
+import 'package:doctor_in_hou/core/network/dio_client.dart';
+import 'package:doctor_in_hou/features/appointments/models/doctor_profile.dart';
 import 'package:doctor_in_hou/features/messages/models/conversation.dart';
+import 'package:doctor_in_hou/features/profile/repositories/profile_repository.dart';
 
-/// Repository supplying doctor-to-doctor appointment messaging threads.
+/// Contract for doctor-to-doctor messaging APIs.
 abstract interface class MessagesRepository {
-  List<Conversation> fetchInitialConversations();
+  Future<Result<List<Conversation>>> fetchConversations();
+
+  Future<Result<Conversation>> openOrCreateConversation({
+    required DoctorProfile peerDoctor,
+    String? appointmentId,
+    String? appointmentTitle,
+  });
+
+  Future<Result<ChatMessage>> sendMessage({
+    required String conversationId,
+    required String text,
+  });
+
+  Future<Result<void>> markConversationRead(String conversationId);
 }
 
-class MockMessagesRepository implements MessagesRepository {
-  const MockMessagesRepository(this._appointmentRepository);
+/// Production REST API implementation using [Dio].
+class RemoteMessagesRepository implements MessagesRepository {
+  const RemoteMessagesRepository(this._dio);
 
-  final AppointmentRepository _appointmentRepository;
+  final Dio _dio;
 
   @override
-  List<Conversation> fetchInitialConversations() {
-    final doctors = _appointmentRepository.sampleDoctors;
-    final current = _appointmentRepository.currentDoctor;
-    final drTran = doctors[1];
-    final drPham = doctors[2];
-    final drLe = doctors[3];
+  Future<Result<List<Conversation>>> fetchConversations() async {
+    try {
+      final response = await _dio.get<dynamic>(ApiEndpoints.conversations);
+      final items = _extractList(response.data)
+          .whereType<Map<String, dynamic>>()
+          .map(Conversation.fromJson)
+          .toList();
+      return Success<List<Conversation>>(items);
+    } catch (error) {
+      return Failure<List<Conversation>>(ErrorHandler.handle(error));
+    }
+  }
+
+  @override
+  Future<Result<Conversation>> openOrCreateConversation({
+    required DoctorProfile peerDoctor,
+    String? appointmentId,
+    String? appointmentTitle,
+  }) async {
+    try {
+      final response = await _dio.post<dynamic>(
+        ApiEndpoints.conversations,
+        data: <String, dynamic>{
+          'peer_doctor_id': peerDoctor.id,
+          if (appointmentId != null) 'appointment_id': appointmentId,
+          if (appointmentTitle != null) 'appointment_title': appointmentTitle,
+        },
+      );
+      final map = _extractObject(response.data);
+      if (map == null) {
+        return const Failure<Conversation>(
+          UnknownException(message: 'Failed to open conversation'),
+        );
+      }
+      return Success<Conversation>(Conversation.fromJson(map));
+    } catch (error) {
+      return Failure<Conversation>(ErrorHandler.handle(error));
+    }
+  }
+
+  @override
+  Future<Result<ChatMessage>> sendMessage({
+    required String conversationId,
+    required String text,
+  }) async {
+    try {
+      final response = await _dio.post<dynamic>(
+        ApiEndpoints.conversationMessages(conversationId),
+        data: <String, dynamic>{'text': text.trim()},
+      );
+      final map = _extractObject(response.data);
+      if (map == null) {
+        return const Failure<ChatMessage>(
+          UnknownException(message: 'Failed to send message'),
+        );
+      }
+      return Success<ChatMessage>(ChatMessage.fromJson(map));
+    } catch (error) {
+      return Failure<ChatMessage>(ErrorHandler.handle(error));
+    }
+  }
+
+  @override
+  Future<Result<void>> markConversationRead(String conversationId) async {
+    try {
+      await _dio.patch<void>(ApiEndpoints.markConversationRead(conversationId));
+      return const Success<void>(null);
+    } catch (error) {
+      return Failure<void>(ErrorHandler.handle(error));
+    }
+  }
+
+  static Map<String, dynamic>? _extractObject(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      final inner = data['data'];
+      if (inner is Map<String, dynamic>) {
+        return inner;
+      }
+      return data;
+    }
+    return null;
+  }
+
+  static List<dynamic> _extractList(dynamic data) {
+    if (data is List<dynamic>) {
+      return data;
+    }
+    if (data is Map<String, dynamic> && data['data'] is List<dynamic>) {
+      return data['data'] as List<dynamic>;
+    }
+    return const <dynamic>[];
+  }
+}
+
+/// Offline fake-data implementation mimicking messaging API calls in memory.
+class MockMessagesRepository implements MessagesRepository {
+  MockMessagesRepository() {
+    _initSeedConversations();
+  }
+
+  late List<Conversation> _conversations;
+
+  void _initSeedConversations() {
+    final current = MockDoctorSeed.drNguyen;
+    final drTran = MockDoctorSeed.drTran;
+    final drPham = MockDoctorSeed.drPham;
+    final drLe = MockDoctorSeed.drLe;
     final now = DateTime.now();
 
-    return <Conversation>[
+    _conversations = <Conversation>[
       Conversation(
         id: 'conv_tran',
         peerDoctor: drTran,
@@ -107,9 +230,120 @@ class MockMessagesRepository implements MessagesRepository {
       ),
     ];
   }
+
+  @override
+  Future<Result<List<Conversation>>> fetchConversations() async {
+    await Future<void>.delayed(const Duration(milliseconds: 220));
+    return Success<List<Conversation>>(
+      List<Conversation>.from(_conversations),
+    );
+  }
+
+  @override
+  Future<Result<Conversation>> openOrCreateConversation({
+    required DoctorProfile peerDoctor,
+    String? appointmentId,
+    String? appointmentTitle,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 160));
+    for (var i = 0; i < _conversations.length; i++) {
+      final conv = _conversations[i];
+      if (conv.peerDoctor.id == peerDoctor.id) {
+        final readConv = conv.copyWith(
+          unreadCount: 0,
+          messages:
+              conv.messages.map((msg) => msg.copyWith(isRead: true)).toList(),
+        );
+        _conversations[i] = readConv;
+        return Success<Conversation>(readConv);
+      }
+    }
+
+    final created = Conversation(
+      id: 'conv_${peerDoctor.id}',
+      peerDoctor: peerDoctor,
+      appointmentId: appointmentId,
+      appointmentTitle: appointmentTitle,
+      isPeerOnline: true,
+      messages: <ChatMessage>[
+        ChatMessage(
+          id: 'msg_intro_${DateTime.now().millisecondsSinceEpoch}',
+          senderId: peerDoctor.id,
+          text: appointmentTitle != null
+              ? 'Hello! Feel free to reach out regarding "$appointmentTitle".'
+              : 'Hello! How can we coordinate on clinic coverage?',
+          sentAt: DateTime.now(),
+        ),
+      ],
+    );
+    _conversations = <Conversation>[created, ..._conversations];
+    return Success<Conversation>(created);
+  }
+
+  @override
+  Future<Result<ChatMessage>> sendMessage({
+    required String conversationId,
+    required String text,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) {
+      return const Failure<ChatMessage>(
+        ValidationException(message: 'Message cannot be empty'),
+      );
+    }
+
+    final index =
+        _conversations.indexWhere((conv) => conv.id == conversationId);
+    if (index == -1) {
+      return const Failure<ChatMessage>(
+        ServerException(message: 'Conversation not found', statusCode: 404),
+      );
+    }
+
+    final now = DateTime.now();
+    final message = ChatMessage(
+      id: 'msg_${now.millisecondsSinceEpoch}',
+      senderId: MockDoctorSeed.drNguyen.id,
+      text: trimmed,
+      sentAt: now,
+    );
+
+    final target = _conversations[index].copyWith(
+      unreadCount: 0,
+      messages: <ChatMessage>[..._conversations[index].messages, message],
+    );
+
+    final remaining = <Conversation>[
+      for (var i = 0; i < _conversations.length; i++)
+        if (i != index) _conversations[i],
+    ];
+    _conversations = <Conversation>[target, ...remaining];
+
+    return Success<ChatMessage>(message);
+  }
+
+  @override
+  Future<Result<void>> markConversationRead(String conversationId) async {
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    _conversations = _conversations.map((conv) {
+      if (conv.id != conversationId) {
+        return conv;
+      }
+      return conv.copyWith(
+        unreadCount: 0,
+        messages:
+            conv.messages.map((msg) => msg.copyWith(isRead: true)).toList(),
+      );
+    }).toList();
+    return const Success<void>(null);
+  }
 }
 
 final messagesRepositoryProvider = Provider<MessagesRepository>((ref) {
-  final appointmentRepo = ref.watch(appointmentRepositoryProvider);
-  return MockMessagesRepository(appointmentRepo);
+  final config = ref.watch(appConfigProvider);
+  if (config.useMockData) {
+    return MockMessagesRepository();
+  }
+  return RemoteMessagesRepository(ref.watch(dioProvider));
 });

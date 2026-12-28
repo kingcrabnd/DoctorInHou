@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:doctor_in_hou/core/error/app_exception.dart';
+import 'package:doctor_in_hou/core/error/result.dart';
 import 'package:doctor_in_hou/features/appointments/models/app_notification.dart';
 import 'package:doctor_in_hou/features/appointments/models/appointment_status.dart';
 import 'package:doctor_in_hou/features/appointments/models/doctor_profile.dart';
 import 'package:doctor_in_hou/features/appointments/models/medical_specialty.dart';
 import 'package:doctor_in_hou/features/appointments/models/shared_appointment.dart';
-import 'package:doctor_in_hou/features/appointments/models/transfer_request.dart';
 import 'package:doctor_in_hou/features/appointments/repositories/appointment_repository.dart';
+import 'package:doctor_in_hou/features/profile/repositories/profile_repository.dart';
 
 /// Filter criteria for the Explore Appointments screen.
 @immutable
@@ -82,7 +84,7 @@ class AppointmentsState {
         (total, item) => total + item.pendingRequests.length,
       );
 
-  /// Upcoming confirmed appointments involving the current doctor.
+  /// Upcoming confirmed or active appointments involving the current doctor.
   List<SharedAppointment> get upcomingMyAppointments {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -197,12 +199,13 @@ class AppointmentsState {
   }
 
   AppointmentsState copyWith({
+    DoctorProfile? currentDoctor,
     List<SharedAppointment>? appointments,
     List<AppNotification>? notifications,
     ExploreFilter? exploreFilter,
   }) {
     return AppointmentsState(
-      currentDoctor: currentDoctor,
+      currentDoctor: currentDoctor ?? this.currentDoctor,
       appointments: appointments ?? this.appointments,
       notifications: notifications ?? this.notifications,
       exploreFilter: exploreFilter ?? this.exploreFilter,
@@ -210,43 +213,59 @@ class AppointmentsState {
   }
 }
 
-/// Riverpod ViewModel orchestrating the 6-step Doctor Connect transfer flow.
+/// Riverpod ViewModel orchestrating all Appointment & Notification API calls.
 class AppointmentsViewModel extends AsyncNotifier<AppointmentsState> {
   @override
   Future<AppointmentsState> build() async {
-    final repository = ref.watch(appointmentRepositoryProvider);
-    final result = await repository.fetchAppointments();
-    return result.when(
-      success: (appointments) => AppointmentsState(
-        currentDoctor: repository.currentDoctor,
-        appointments: appointments,
-        notifications: repository.getInitialNotifications(),
-      ),
+    return _fetchInitialBundle();
+  }
+
+  Future<AppointmentsState> _fetchInitialBundle({
+    ExploreFilter exploreFilter = const ExploreFilter(),
+  }) async {
+    final profileRepo = ref.read(profileRepositoryProvider);
+    final appointmentRepo = ref.read(appointmentRepositoryProvider);
+
+    final doctorFuture = profileRepo.fetchCurrentDoctorProfile();
+    final appointmentsFuture = appointmentRepo.fetchAppointments(
+      query: exploreFilter.query,
+      specialty: exploreFilter.specialty,
+      city: exploreFilter.city,
+      date: exploreFilter.date,
+    );
+    final notificationsFuture = appointmentRepo.fetchNotifications();
+
+    final doctorResult = await doctorFuture;
+    final appointmentsResult = await appointmentsFuture;
+    final notificationsResult = await notificationsFuture;
+
+    final doctor = doctorResult.when(
+      success: (profile) => profile,
       failure: (error) => throw error,
+    );
+    final appointments = appointmentsResult.when(
+      success: (list) => list,
+      failure: (error) => throw error,
+    );
+    final notifications = notificationsResult.when(
+      success: (list) => list,
+      failure: (_) => const <AppNotification>[],
+    );
+
+    return AppointmentsState(
+      currentDoctor: doctor,
+      appointments: appointments,
+      notifications: notifications,
+      exploreFilter: exploreFilter,
     );
   }
 
+  /// Refreshes appointments and notifications from the backend API.
   Future<void> refresh() async {
-    final current = state.valueOrNull;
-    final repository = ref.read(appointmentRepositoryProvider);
-    final result = await repository.fetchAppointments();
-    result.when(
-      success: (appointments) {
-        if (current != null) {
-          state = AsyncData<AppointmentsState>(current);
-        } else {
-          state = AsyncData<AppointmentsState>(
-            AppointmentsState(
-              currentDoctor: repository.currentDoctor,
-              appointments: appointments,
-              notifications: repository.getInitialNotifications(),
-            ),
-          );
-        }
-      },
-      failure: (error) {
-        state = AsyncError<AppointmentsState>(error, StackTrace.current);
-      },
+    final currentFilter =
+        state.valueOrNull?.exploreFilter ?? const ExploreFilter();
+    state = await AsyncValue.guard(
+      () => _fetchInitialBundle(exploreFilter: currentFilter),
     );
   }
 
@@ -314,8 +333,8 @@ class AppointmentsViewModel extends AsyncNotifier<AppointmentsState> {
     );
   }
 
-  /// Step 1: Doctor A publishes a new shared appointment.
-  SharedAppointment? publishAppointment({
+  /// Step 1: Calls `POST /appointments` to publish a new shared appointment.
+  Future<Result<SharedAppointment>> publishAppointment({
     required String title,
     required MedicalSpecialty specialty,
     required DateTime date,
@@ -330,227 +349,168 @@ class AppointmentsViewModel extends AsyncNotifier<AppointmentsState> {
     String additionalNotes = '',
     int patientCount = 6,
     bool isUrgent = false,
-  }) {
+  }) async {
     final current = state.valueOrNull;
     if (current == null) {
-      return null;
+      return const Failure<SharedAppointment>(
+        UnknownException(message: 'Appointments state is not ready yet.'),
+      );
     }
 
-    final now = DateTime.now();
-    final created = SharedAppointment(
-      id: 'apt_${now.millisecondsSinceEpoch}',
-      title: title.trim(),
+    final payload = CreateAppointmentPayload(
+      title: title,
       specialty: specialty,
-      date: DateTime(date.year, date.month, date.day),
+      date: date,
       startTime: startTime,
       endTime: endTime,
-      locationName: locationName.trim(),
-      locationAddress: locationAddress.trim(),
-      city: city.trim(),
+      locationName: locationName,
+      locationAddress: locationAddress,
+      city: city,
       requiredQualifications: requiredQualifications,
-      description: description.trim(),
+      description: description,
       compensationAmount: compensationAmount,
-      additionalNotes: additionalNotes.trim(),
-      ownerDoctor: current.currentDoctor,
-      status: AppointmentStatus.open,
-      createdAt: now,
+      additionalNotes: additionalNotes,
       patientCount: patientCount,
       isUrgent: isUrgent,
     );
 
-    final notification = AppNotification(
-      id: 'notif_${now.millisecondsSinceEpoch}',
-      title: 'Appointment published',
-      body:
-          '"${created.title}" is now visible to verified ${specialty.label} doctors.',
-      timestamp: now,
-      type: NotificationType.appointmentPublished,
-      appointmentId: created.id,
-    );
+    final repository = ref.read(appointmentRepositoryProvider);
+    final result = await repository.createAppointment(payload);
 
-    state = AsyncData<AppointmentsState>(
-      current.copyWith(
-        appointments: <SharedAppointment>[created, ...current.appointments],
-        notifications: <AppNotification>[notification, ...current.notifications],
-      ),
-    );
-    return created;
+    if (result case Success<SharedAppointment>(data: final created)) {
+      final latestNotifs = await repository.fetchNotifications();
+      state = AsyncData<AppointmentsState>(
+        current.copyWith(
+          appointments: <SharedAppointment>[created, ...current.appointments],
+          notifications: latestNotifs.dataOrNull ?? current.notifications,
+        ),
+      );
+    }
+
+    return result;
   }
 
-  /// Step 3: Doctor B submits a request to take over an open appointment.
-  bool submitTakeoverRequest({
+  /// Step 3: Calls `POST /appointments/:id/requests` to request takeover.
+  Future<Result<SharedAppointment>> submitTakeoverRequest({
     required String appointmentId,
     required String note,
-  }) {
+  }) async {
     final current = state.valueOrNull;
     if (current == null) {
-      return false;
-    }
-
-    final target = current.findById(appointmentId);
-    if (target == null ||
-        target.ownerDoctor.id == current.currentDoctor.id ||
-        target.hasRequestFrom(current.currentDoctor.id)) {
-      return false;
-    }
-
-    final now = DateTime.now();
-    final newRequest = TransferRequest(
-      id: 'req_${now.millisecondsSinceEpoch}',
-      appointmentId: appointmentId,
-      requestingDoctor: current.currentDoctor,
-      note: note.trim().isEmpty
-          ? 'Available and qualified to cover this clinic block.'
-          : note.trim(),
-      requestedAt: now,
-    );
-
-    final updatedAppointments = current.appointments.map((item) {
-      if (item.id != appointmentId) {
-        return item;
-      }
-      return item.copyWith(
-        status: AppointmentStatus.pendingReview,
-        requests: <TransferRequest>[...item.requests, newRequest],
+      return const Failure<SharedAppointment>(
+        UnknownException(message: 'Appointments state is not ready yet.'),
       );
-    }).toList();
+    }
 
-    final notification = AppNotification(
-      id: 'notif_${now.millisecondsSinceEpoch}',
-      title: 'Takeover request submitted',
-      body:
-          '${target.ownerDoctor.fullName} has been notified of your request '
-          'for "${target.title}".',
-      timestamp: now,
-      type: NotificationType.requestSubmitted,
+    final repository = ref.read(appointmentRepositoryProvider);
+    final result = await repository.submitTakeoverRequest(
       appointmentId: appointmentId,
+      note: note,
     );
 
-    state = AsyncData<AppointmentsState>(
-      current.copyWith(
-        appointments: updatedAppointments,
-        notifications: <AppNotification>[notification, ...current.notifications],
-      ),
-    );
-    return true;
+    if (result case Success<SharedAppointment>(data: final updated)) {
+      final latestNotifs = await repository.fetchNotifications();
+      state = AsyncData<AppointmentsState>(
+        current.copyWith(
+          appointments: _replaceAppointment(current.appointments, updated),
+          notifications: latestNotifs.dataOrNull ?? current.notifications,
+        ),
+      );
+    }
+
+    return result;
   }
 
-  /// Steps 5 & 6: Doctor A confirms the selected doctor; both doctors receive
-  /// confirmation notifications.
-  bool confirmTakeoverRequest({
+  /// Steps 5 & 6: Calls `POST /appointments/:id/requests/:requestId/confirm`.
+  Future<Result<SharedAppointment>> confirmTakeoverRequest({
     required String appointmentId,
     required String requestId,
-  }) {
+  }) async {
     final current = state.valueOrNull;
     if (current == null) {
-      return false;
-    }
-
-    final target = current.findById(appointmentId);
-    if (target == null) {
-      return false;
-    }
-
-    TransferRequest? selected;
-    for (final request in target.requests) {
-      if (request.id == requestId) {
-        selected = request;
-        break;
-      }
-    }
-    if (selected == null) {
-      return false;
-    }
-
-    final now = DateTime.now();
-    final updatedAppointments = current.appointments.map((item) {
-      if (item.id != appointmentId) {
-        return item;
-      }
-      final updatedRequests = item.requests.map((request) {
-        if (request.id == requestId) {
-          return request.copyWith(status: TransferRequestStatus.approved);
-        }
-        return request.copyWith(status: TransferRequestStatus.declined);
-      }).toList();
-
-      return item.copyWith(
-        status: AppointmentStatus.confirmed,
-        acceptedDoctor: selected!.requestingDoctor,
-        requests: updatedRequests,
+      return const Failure<SharedAppointment>(
+        UnknownException(message: 'Appointments state is not ready yet.'),
       );
-    }).toList();
+    }
 
-    final notification = AppNotification(
-      id: 'notif_${now.millisecondsSinceEpoch}',
-      title: 'Appointment transfer confirmed',
-      body:
-          '${selected.requestingDoctor.fullName} is confirmed to cover '
-          '"${target.title}". Confirmation sent to both doctors.',
-      timestamp: now,
-      type: NotificationType.transferConfirmed,
+    final repository = ref.read(appointmentRepositoryProvider);
+    final result = await repository.confirmTakeoverRequest(
       appointmentId: appointmentId,
+      requestId: requestId,
     );
 
-    state = AsyncData<AppointmentsState>(
-      current.copyWith(
-        appointments: updatedAppointments,
-        notifications: <AppNotification>[notification, ...current.notifications],
-      ),
-    );
-    return true;
+    if (result case Success<SharedAppointment>(data: final updated)) {
+      final latestNotifs = await repository.fetchNotifications();
+      state = AsyncData<AppointmentsState>(
+        current.copyWith(
+          appointments: _replaceAppointment(current.appointments, updated),
+          notifications: latestNotifs.dataOrNull ?? current.notifications,
+        ),
+      );
+    }
+
+    return result;
   }
 
-  /// Doctor A declines a candidate's takeover request.
-  void declineTakeoverRequest({
+  /// Calls `POST /appointments/:id/requests/:requestId/decline`.
+  Future<Result<SharedAppointment>> declineTakeoverRequest({
     required String appointmentId,
     required String requestId,
-  }) {
+  }) async {
     final current = state.valueOrNull;
     if (current == null) {
-      return;
+      return const Failure<SharedAppointment>(
+        UnknownException(message: 'Appointments state is not ready yet.'),
+      );
     }
 
-    final updatedAppointments = current.appointments.map((item) {
-      if (item.id != appointmentId) {
-        return item;
-      }
-      final updatedRequests = item.requests.map((request) {
-        if (request.id == requestId) {
-          return request.copyWith(status: TransferRequestStatus.declined);
-        }
-        return request;
-      }).toList();
-
-      final hasRemainingPending = updatedRequests.any(
-        (request) => request.status == TransferRequestStatus.pending,
-      );
-
-      return item.copyWith(
-        status: hasRemainingPending
-            ? AppointmentStatus.pendingReview
-            : AppointmentStatus.open,
-        requests: updatedRequests,
-      );
-    }).toList();
-
-    state = AsyncData<AppointmentsState>(
-      current.copyWith(appointments: updatedAppointments),
+    final repository = ref.read(appointmentRepositoryProvider);
+    final result = await repository.declineTakeoverRequest(
+      appointmentId: appointmentId,
+      requestId: requestId,
     );
+
+    if (result case Success<SharedAppointment>(data: final updated)) {
+      state = AsyncData<AppointmentsState>(
+        current.copyWith(
+          appointments: _replaceAppointment(current.appointments, updated),
+        ),
+      );
+    }
+
+    return result;
   }
 
-  void markAllNotificationsRead() {
+  /// Calls `PATCH /notifications/read-all`.
+  Future<Result<void>> markAllNotificationsRead() async {
     final current = state.valueOrNull;
     if (current == null) {
-      return;
+      return const Success<void>(null);
     }
-    state = AsyncData<AppointmentsState>(
-      current.copyWith(
-        notifications: current.notifications
-            .map((item) => item.copyWith(isRead: true))
-            .toList(),
-      ),
-    );
+
+    final result =
+        await ref.read(appointmentRepositoryProvider).markAllNotificationsRead();
+
+    if (result.isSuccess) {
+      state = AsyncData<AppointmentsState>(
+        current.copyWith(
+          notifications: current.notifications
+              .map((item) => item.copyWith(isRead: true))
+              .toList(),
+        ),
+      );
+    }
+
+    return result;
+  }
+
+  static List<SharedAppointment> _replaceAppointment(
+    List<SharedAppointment> list,
+    SharedAppointment updated,
+  ) {
+    return list
+        .map((item) => item.id == updated.id ? updated : item)
+        .toList();
   }
 }
 

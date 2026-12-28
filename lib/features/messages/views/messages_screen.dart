@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,11 +11,12 @@ import 'package:doctor_in_hou/core/theme/app_spacing.dart';
 import 'package:doctor_in_hou/core/utils/extensions/build_context_ext.dart';
 import 'package:doctor_in_hou/core/widgets/doctor_avatar.dart';
 import 'package:doctor_in_hou/core/widgets/empty_state_view.dart';
+import 'package:doctor_in_hou/core/widgets/error_view.dart';
+import 'package:doctor_in_hou/core/widgets/loading_shimmer.dart';
 import 'package:doctor_in_hou/features/messages/models/conversation.dart';
 import 'package:doctor_in_hou/features/messages/viewmodels/messages_viewmodel.dart';
 
-/// Screen 6: Modern doctor-to-doctor messaging inbox with appointment context,
-/// read receipts, and timestamps.
+/// Screen 6: Modern doctor-to-doctor messaging inbox backed by async API calls.
 class MessagesScreen extends ConsumerStatefulWidget {
   const MessagesScreen({super.key});
 
@@ -47,84 +50,105 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(messagesViewModelProvider);
-    final conversations = state.filteredConversations;
+    final asyncState = ref.watch(messagesViewModelProvider);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Messages'),
       ),
-      body: Column(
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.xs,
-              AppSpacing.md,
-              AppSpacing.sm,
-            ),
-            child: TextField(
-              controller: _searchController,
-              onChanged: ref
-                  .read(messagesViewModelProvider.notifier)
-                  .updateSearchQuery,
-              decoration: InputDecoration(
-                hintText: 'Search doctors or appointments...',
-                prefixIcon: const Icon(Icons.search_rounded),
-                suffixIcon: state.searchQuery.isNotEmpty
-                    ? IconButton(
-                        onPressed: () {
-                          _searchController.clear();
-                          ref
-                              .read(messagesViewModelProvider.notifier)
-                              .updateSearchQuery('');
-                        },
-                        icon: const Icon(Icons.close_rounded),
-                      )
-                    : null,
-              ),
-            ),
-          ),
-          Expanded(
-            child: conversations.isEmpty
-                ? const EmptyStateView(
-                    icon: Icons.chat_bubble_outline_rounded,
-                    title: 'No conversations found',
-                    subtitle:
-                        'Contact any doctor from an appointment detail screen '
-                        'to coordinate handoff.',
-                  )
-                : ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      AppSpacing.xs,
-                      AppSpacing.md,
-                      104,
-                    ),
-                    itemCount: conversations.length,
-                    separatorBuilder: (_, __) =>
-                        const SizedBox(height: AppSpacing.sm),
-                    itemBuilder: (context, index) {
-                      final conversation = conversations[index];
-                      return _ConversationTile(
-                        conversation: conversation,
-                        currentDoctorId: state.currentDoctorId,
-                        timeText: conversation.lastMessage != null
-                            ? _formatTimestamp(conversation.lastMessage!.sentAt)
-                            : '',
-                        onTap: () {
-                          ref
-                              .read(messagesViewModelProvider.notifier)
-                              .markConversationRead(conversation.id);
-                          context.push(
-                            RoutePaths.chatDetailLocation(conversation.id),
-                          );
-                        },
-                      );
-                    },
+      body: asyncState.when(
+        loading: () => const LoadingCardList(itemCount: 4, cardHeight: 112),
+        error: (error, _) => ErrorView(
+          message: error.toString(),
+          onRetry: () => ref.invalidate(messagesViewModelProvider),
+        ),
+        data: (state) {
+          final conversations = state.filteredConversations;
+          final notifier = ref.read(messagesViewModelProvider.notifier);
+
+          return Column(
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.xs,
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                ),
+                child: TextField(
+                  controller: _searchController,
+                  onChanged: notifier.updateSearchQuery,
+                  decoration: InputDecoration(
+                    hintText: 'Search doctors or appointments...',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    suffixIcon: state.searchQuery.isNotEmpty
+                        ? IconButton(
+                            onPressed: () {
+                              _searchController.clear();
+                              notifier.updateSearchQuery('');
+                            },
+                            icon: const Icon(Icons.close_rounded),
+                          )
+                        : null,
                   ),
-          ),
-        ],
+                ),
+              ),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: notifier.refresh,
+                  child: conversations.isEmpty
+                      ? ListView(
+                          children: const <Widget>[
+                            SizedBox(height: 80),
+                            EmptyStateView(
+                              icon: Icons.chat_bubble_outline_rounded,
+                              title: 'No conversations found',
+                              subtitle:
+                                  'Contact any doctor from an appointment detail screen '
+                                  'to coordinate handoff.',
+                            ),
+                          ],
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.md,
+                            AppSpacing.xs,
+                            AppSpacing.md,
+                            104,
+                          ),
+                          itemCount: conversations.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: AppSpacing.sm),
+                          itemBuilder: (context, index) {
+                            final conversation = conversations[index];
+                            return _ConversationTile(
+                              conversation: conversation,
+                              currentDoctorId: state.currentDoctorId,
+                              timeText: conversation.lastMessage != null
+                                  ? _formatTimestamp(
+                                      conversation.lastMessage!.sentAt,
+                                    )
+                                  : '',
+                              onTap: () {
+                                unawaited(
+                                  notifier.markConversationRead(
+                                    conversation.id,
+                                  ),
+                                );
+                                context.push(
+                                  RoutePaths.chatDetailLocation(
+                                    conversation.id,
+                                  ),
+                                );
+                              },
+                            );
+                          },
+                        ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

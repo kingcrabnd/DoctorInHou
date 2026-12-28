@@ -85,19 +85,24 @@ class AppointmentDetailScreen extends ConsumerWidget {
       return;
     }
 
-    final ok = ref
+    final result = await ref
         .read(appointmentsViewModelProvider.notifier)
         .submitTakeoverRequest(
           appointmentId: appointment.id,
           note: note,
         );
 
-    if (ok && context.mounted) {
-      context.showSnackBar(
+    if (!context.mounted) {
+      return;
+    }
+
+    result.when(
+      success: (_) => context.showSnackBar(
         'Request sent to ${appointment.ownerDoctor.fullName}! '
         'You will be notified upon confirmation.',
-      );
-    }
+      ),
+      failure: (error) => context.showSnackBar(error.message, isError: true),
+    );
   }
 
   Future<void> _confirmCandidate(
@@ -137,33 +142,46 @@ class AppointmentDetailScreen extends ConsumerWidget {
       return;
     }
 
-    final ok = ref
+    final result = await ref
         .read(appointmentsViewModelProvider.notifier)
         .confirmTakeoverRequest(
           appointmentId: appointment.id,
           requestId: request.id,
         );
 
-    if (ok && context.mounted) {
-      context.showSnackBar(
-        'Transfer confirmed! Both doctors have received confirmation.',
-      );
+    if (!context.mounted) {
+      return;
     }
+
+    result.when(
+      success: (_) => context.showSnackBar(
+        'Transfer confirmed! Both doctors have received confirmation.',
+      ),
+      failure: (error) => context.showSnackBar(error.message, isError: true),
+    );
   }
 
-  void _contactDoctor(
+  Future<void> _contactDoctor(
     BuildContext context,
     WidgetRef ref,
     DoctorProfile peerDoctor,
     SharedAppointment appointment,
-  ) {
-    final conversationId =
-        ref.read(messagesViewModelProvider.notifier).openOrCreateConversation(
-              peerDoctor: peerDoctor,
-              appointmentId: appointment.id,
-              appointmentTitle: appointment.title,
-            );
-    context.push(RoutePaths.chatDetailLocation(conversationId));
+  ) async {
+    final result = await ref
+        .read(messagesViewModelProvider.notifier)
+        .openOrCreateConversation(
+          peerDoctor: peerDoctor,
+          appointmentId: appointment.id,
+          appointmentTitle: appointment.title,
+        );
+    if (!context.mounted) {
+      return;
+    }
+    result.when(
+      success: (conversation) =>
+          context.push(RoutePaths.chatDetailLocation(conversation.id)),
+      failure: (error) => context.showSnackBar(error.message, isError: true),
+    );
   }
 
   @override
@@ -385,14 +403,24 @@ class AppointmentDetailScreen extends ConsumerWidget {
                               request.requestingDoctor,
                               appointment,
                             ),
-                            onDecline: () {
-                              ref
+                            onDecline: () async {
+                              final result = await ref
                                   .read(appointmentsViewModelProvider.notifier)
                                   .declineTakeoverRequest(
                                     appointmentId: appointment.id,
                                     requestId: request.id,
                                   );
-                              context.showSnackBar('Request declined.');
+                              if (!context.mounted) {
+                                return;
+                              }
+                              result.when(
+                                success: (_) =>
+                                    context.showSnackBar('Request declined.'),
+                                failure: (error) => context.showSnackBar(
+                                  error.message,
+                                  isError: true,
+                                ),
+                              );
                             },
                             onConfirm: () => _confirmCandidate(
                               context,

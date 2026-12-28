@@ -8,7 +8,7 @@ import 'package:doctor_in_hou/features/appointments/models/transfer_request.dart
 import 'package:doctor_in_hou/features/appointments/viewmodels/appointments_viewmodel.dart';
 
 void main() {
-  test('Full 6-step appointment transfer workflow updates state & notifications',
+  test('Full 6-step appointment transfer workflow calls repository APIs cleanly',
       () async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -16,8 +16,8 @@ void main() {
     final initial = await container.read(appointmentsViewModelProvider.future);
     final notifier = container.read(appointmentsViewModelProvider.notifier);
 
-    // Step 1: Doctor A publishes a new appointment
-    final published = notifier.publishAppointment(
+    // Step 1: Doctor A publishes a new appointment (POST /appointments)
+    final publishResult = await notifier.publishAppointment(
       title: 'Evening Cardiology Tele-Review',
       specialty: MedicalSpecialty.cardiology,
       date: DateTime(2026, 12, 28),
@@ -31,10 +31,11 @@ void main() {
       compensationAmount: 300,
     );
 
-    expect(published, isNotNull);
+    expect(publishResult.isSuccess, isTrue);
+    final published = publishResult.dataOrNull!;
     final afterPublish = container.read(appointmentsViewModelProvider).value!;
     expect(afterPublish.appointments.length, initial.appointments.length + 1);
-    expect(afterPublish.findById(published!.id)?.status, AppointmentStatus.open);
+    expect(afterPublish.findById(published.id)?.status, AppointmentStatus.open);
 
     // Steps 2 & 3: Doctor B discovers an open appointment & submits a request
     final openPeerAppointment = afterPublish.openExploreAppointments.firstWhere(
@@ -43,11 +44,11 @@ void main() {
           item.status == AppointmentStatus.open,
     );
 
-    final requested = notifier.submitTakeoverRequest(
+    final requestResult = await notifier.submitTakeoverRequest(
       appointmentId: openPeerAppointment.id,
       note: 'Available to cover this shift seamlessly.',
     );
-    expect(requested, isTrue);
+    expect(requestResult.isSuccess, isTrue);
 
     final afterRequest = container.read(appointmentsViewModelProvider).value!;
     final updatedPeer = afterRequest.findById(openPeerAppointment.id)!;
@@ -59,11 +60,11 @@ void main() {
     final candidateRequest = myPendingAppointment.pendingRequests.first;
     final notifCountBeforeConfirm = afterRequest.notifications.length;
 
-    final confirmed = notifier.confirmTakeoverRequest(
+    final confirmResult = await notifier.confirmTakeoverRequest(
       appointmentId: myPendingAppointment.id,
       requestId: candidateRequest.id,
     );
-    expect(confirmed, isTrue);
+    expect(confirmResult.isSuccess, isTrue);
 
     final afterConfirm = container.read(appointmentsViewModelProvider).value!;
     final confirmedAppointment = afterConfirm.findById(myPendingAppointment.id)!;

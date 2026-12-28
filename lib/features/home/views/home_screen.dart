@@ -70,18 +70,23 @@ class HomeScreen extends ConsumerWidget {
       return;
     }
 
-    final ok = ref
+    final result = await ref
         .read(appointmentsViewModelProvider.notifier)
         .confirmTakeoverRequest(
           appointmentId: appointment.id,
           requestId: request.id,
         );
 
-    if (ok && context.mounted) {
-      context.showSnackBar(
-        'Confirmed! ${request.requestingDoctor.fullName} has been notified.',
-      );
+    if (!context.mounted) {
+      return;
     }
+
+    result.when(
+      success: (_) => context.showSnackBar(
+        'Confirmed! ${request.requestingDoctor.fullName} has been notified.',
+      ),
+      failure: (error) => context.showSnackBar(error.message, isError: true),
+    );
   }
 
   @override

@@ -51,9 +51,20 @@ class NotificationsScreen extends ConsumerWidget {
         title: const Text('Notifications'),
         actions: <Widget>[
           TextButton(
-            onPressed: () => ref
-                .read(appointmentsViewModelProvider.notifier)
-                .markAllNotificationsRead(),
+            onPressed: () async {
+              final result = await ref
+                  .read(appointmentsViewModelProvider.notifier)
+                  .markAllNotificationsRead();
+              if (!context.mounted) {
+                return;
+              }
+              result.when(
+                success: (_) =>
+                    context.showSnackBar('All notifications marked as read.'),
+                failure: (error) =>
+                    context.showSnackBar(error.message, isError: true),
+              );
+            },
             child: const Text('Mark all read'),
           ),
         ],
@@ -72,11 +83,14 @@ class NotificationsScreen extends ConsumerWidget {
             );
           }
 
-          return ListView.separated(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            itemCount: notifications.length,
-            separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
-            itemBuilder: (context, index) {
+          return RefreshIndicator(
+            onRefresh: () =>
+                ref.read(appointmentsViewModelProvider.notifier).refresh(),
+            child: ListView.separated(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              itemCount: notifications.length,
+              separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
+              itemBuilder: (context, index) {
               final item = notifications[index];
               return Card(
                 color: item.isRead
@@ -162,6 +176,7 @@ class NotificationsScreen extends ConsumerWidget {
                 ),
               );
             },
+          ),
           );
         },
       ),

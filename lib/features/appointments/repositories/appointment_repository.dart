@@ -1,199 +1,259 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:doctor_in_hou/core/config/app_config.dart';
+import 'package:doctor_in_hou/core/constants/api_endpoints.dart';
+import 'package:doctor_in_hou/core/error/app_exception.dart';
+import 'package:doctor_in_hou/core/error/error_handler.dart';
 import 'package:doctor_in_hou/core/error/result.dart';
-import 'package:doctor_in_hou/core/theme/app_colors.dart';
+import 'package:doctor_in_hou/core/network/dio_client.dart';
 import 'package:doctor_in_hou/features/appointments/models/app_notification.dart';
 import 'package:doctor_in_hou/features/appointments/models/appointment_status.dart';
-import 'package:doctor_in_hou/features/appointments/models/doctor_profile.dart';
 import 'package:doctor_in_hou/features/appointments/models/medical_specialty.dart';
 import 'package:doctor_in_hou/features/appointments/models/shared_appointment.dart';
 import 'package:doctor_in_hou/features/appointments/models/transfer_request.dart';
+import 'package:doctor_in_hou/features/profile/repositories/profile_repository.dart';
 
-/// Repository contract for shared medical appointments and transfer requests.
+/// Contract for all shared appointment, transfer workflow, and notification APIs.
 abstract interface class AppointmentRepository {
-  DoctorProfile get currentDoctor;
-  List<DoctorProfile> get sampleDoctors;
+  Future<Result<List<SharedAppointment>>> fetchAppointments({
+    String? query,
+    MedicalSpecialty? specialty,
+    String? city,
+    DateTime? date,
+  });
 
-  Future<Result<List<SharedAppointment>>> fetchAppointments();
+  Future<Result<SharedAppointment>> fetchAppointmentById(String id);
 
-  List<AppNotification> getInitialNotifications();
+  Future<Result<SharedAppointment>> createAppointment(
+    CreateAppointmentPayload payload,
+  );
+
+  Future<Result<SharedAppointment>> submitTakeoverRequest({
+    required String appointmentId,
+    required String note,
+  });
+
+  Future<Result<SharedAppointment>> confirmTakeoverRequest({
+    required String appointmentId,
+    required String requestId,
+  });
+
+  Future<Result<SharedAppointment>> declineTakeoverRequest({
+    required String appointmentId,
+    required String requestId,
+  });
+
+  Future<Result<List<AppNotification>>> fetchNotifications();
+
+  Future<Result<void>> markAllNotificationsRead();
 }
 
-/// Rich offline-ready mock data source representing a realistic multi-hospital
-/// Doctor Connect clinical network.
-class MockAppointmentRepository implements AppointmentRepository {
-  MockAppointmentRepository() {
-    _initData();
+/// Production REST API implementation using [Dio].
+///
+/// Automatically activated when `USE_MOCK_DATA` is `false` in `env/<env>.json`.
+class RemoteAppointmentRepository implements AppointmentRepository {
+  const RemoteAppointmentRepository(this._dio);
+
+  final Dio _dio;
+
+  @override
+  Future<Result<List<SharedAppointment>>> fetchAppointments({
+    String? query,
+    MedicalSpecialty? specialty,
+    String? city,
+    DateTime? date,
+  }) async {
+    try {
+      final queryParams = <String, dynamic>{
+        if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
+        if (specialty != null) 'specialty': specialty.toJson(),
+        if (city != null && city.trim().isNotEmpty) 'city': city.trim(),
+        if (date != null)
+          'date':
+              '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
+      };
+
+      final response = await _dio.get<dynamic>(
+        ApiEndpoints.appointments,
+        queryParameters: queryParams.isEmpty ? null : queryParams,
+      );
+      final items = _extractList(response.data)
+          .whereType<Map<String, dynamic>>()
+          .map(SharedAppointment.fromJson)
+          .toList();
+      return Success<List<SharedAppointment>>(items);
+    } catch (error) {
+      return Failure<List<SharedAppointment>>(ErrorHandler.handle(error));
+    }
   }
 
-  late final DoctorProfile _drNguyen;
-  late final DoctorProfile _drTran;
-  late final DoctorProfile _drPham;
-  late final DoctorProfile _drLe;
-  late final DoctorProfile _drHoang;
-  late final DoctorProfile _drVo;
-  late final List<SharedAppointment> _seedAppointments;
-  late final List<AppNotification> _seedNotifications;
+  @override
+  Future<Result<SharedAppointment>> fetchAppointmentById(String id) async {
+    try {
+      final response = await _dio.get<dynamic>(
+        ApiEndpoints.appointmentDetail(id),
+      );
+      final map = _extractObject(response.data);
+      if (map == null) {
+        return const Failure<SharedAppointment>(
+          ServerException(message: 'Appointment not found', statusCode: 404),
+        );
+      }
+      return Success<SharedAppointment>(SharedAppointment.fromJson(map));
+    } catch (error) {
+      return Failure<SharedAppointment>(ErrorHandler.handle(error));
+    }
+  }
 
   @override
-  DoctorProfile get currentDoctor => _drNguyen;
+  Future<Result<SharedAppointment>> createAppointment(
+    CreateAppointmentPayload payload,
+  ) async {
+    try {
+      final response = await _dio.post<dynamic>(
+        ApiEndpoints.appointments,
+        data: payload.toJson(),
+      );
+      final map = _extractObject(response.data);
+      if (map == null) {
+        return const Failure<SharedAppointment>(
+          UnknownException(message: 'Invalid response when creating appointment'),
+        );
+      }
+      return Success<SharedAppointment>(SharedAppointment.fromJson(map));
+    } catch (error) {
+      return Failure<SharedAppointment>(ErrorHandler.handle(error));
+    }
+  }
 
   @override
-  List<DoctorProfile> get sampleDoctors => <DoctorProfile>[
-        _drNguyen,
-        _drTran,
-        _drPham,
-        _drLe,
-        _drHoang,
-        _drVo,
-      ];
+  Future<Result<SharedAppointment>> submitTakeoverRequest({
+    required String appointmentId,
+    required String note,
+  }) async {
+    try {
+      final response = await _dio.post<dynamic>(
+        ApiEndpoints.appointmentRequests(appointmentId),
+        data: <String, dynamic>{'note': note.trim()},
+      );
+      final map = _extractObject(response.data);
+      if (map == null) {
+        return const Failure<SharedAppointment>(
+          UnknownException(message: 'Invalid response when submitting request'),
+        );
+      }
+      return Success<SharedAppointment>(SharedAppointment.fromJson(map));
+    } catch (error) {
+      return Failure<SharedAppointment>(ErrorHandler.handle(error));
+    }
+  }
 
-  void _initData() {
-    _drNguyen = const DoctorProfile(
-      id: 'doc_nguyen',
-      fullName: 'Dr. Minh Nguyen',
-      initials: 'MN',
-      avatarColor: AppColors.primary,
-      specialty: MedicalSpecialty.cardiology,
-      hospital: 'University Medical Center',
-      city: 'Ho Chi Minh City',
-      yearsOfExperience: 11,
-      rating: 4.9,
-      reviewCount: 48,
-      completedTransfers: 34,
-      licenseNumber: 'VN-MED-084219',
-      credentials: <String>[
-        'MD, PhD Cardiology',
-        'Board Certified Interventionalist',
-        'ACLS & Echocardiography Certified',
-        'Clinical Fellowship — Singapore',
-      ],
-      bio:
-          'Senior attending cardiologist specializing in preventive cardiology, '
-          'outpatient arrhythmia follow-ups, and echocardiographic assessment.',
-    );
+  @override
+  Future<Result<SharedAppointment>> confirmTakeoverRequest({
+    required String appointmentId,
+    required String requestId,
+  }) async {
+    try {
+      final response = await _dio.post<dynamic>(
+        ApiEndpoints.confirmTransferRequest(appointmentId, requestId),
+      );
+      final map = _extractObject(response.data);
+      if (map == null) {
+        return const Failure<SharedAppointment>(
+          UnknownException(message: 'Invalid response when confirming transfer'),
+        );
+      }
+      return Success<SharedAppointment>(SharedAppointment.fromJson(map));
+    } catch (error) {
+      return Failure<SharedAppointment>(ErrorHandler.handle(error));
+    }
+  }
 
-    _drTran = const DoctorProfile(
-      id: 'doc_tran',
-      fullName: 'Dr. Linh Tran',
-      initials: 'LT',
-      avatarColor: AppColors.secondary,
-      specialty: MedicalSpecialty.cardiology,
-      hospital: 'FV Healthcare Center',
-      city: 'Ho Chi Minh City',
-      yearsOfExperience: 9,
-      rating: 4.8,
-      reviewCount: 31,
-      completedTransfers: 22,
-      licenseNumber: 'VN-MED-091104',
-      credentials: <String>[
-        'MD Internal Medicine & Cardiology',
-        'Board Certified',
-        'ACLS Certified',
-      ],
-      bio:
-          'Outpatient cardiologist experienced with chronic hypertension, '
-          'post-PCI clinic management, and ECG interpretation.',
-    );
+  @override
+  Future<Result<SharedAppointment>> declineTakeoverRequest({
+    required String appointmentId,
+    required String requestId,
+  }) async {
+    try {
+      final response = await _dio.post<dynamic>(
+        ApiEndpoints.declineTransferRequest(appointmentId, requestId),
+      );
+      final map = _extractObject(response.data);
+      if (map == null) {
+        return const Failure<SharedAppointment>(
+          UnknownException(message: 'Invalid response when declining request'),
+        );
+      }
+      return Success<SharedAppointment>(SharedAppointment.fromJson(map));
+    } catch (error) {
+      return Failure<SharedAppointment>(ErrorHandler.handle(error));
+    }
+  }
 
-    _drPham = const DoctorProfile(
-      id: 'doc_pham',
-      fullName: 'Dr. David Pham',
-      initials: 'DP',
-      avatarColor: Color(0xFF4A78B8),
-      specialty: MedicalSpecialty.internalMedicine,
-      hospital: 'Vinmec Central Park',
-      city: 'Ho Chi Minh City',
-      yearsOfExperience: 8,
-      rating: 4.9,
-      reviewCount: 27,
-      completedTransfers: 19,
-      licenseNumber: 'VN-MED-095312',
-      credentials: <String>[
-        'MD Internal Medicine',
-        'Board Certified Internist',
-        'Chronic Care Specialist',
-      ],
-      bio:
-          'Internal medicine specialist focused on metabolic care, diabetes '
-          'titration, and multidisciplinary outpatient clinics.',
-    );
+  @override
+  Future<Result<List<AppNotification>>> fetchNotifications() async {
+    try {
+      final response = await _dio.get<dynamic>(ApiEndpoints.notifications);
+      final items = _extractList(response.data)
+          .whereType<Map<String, dynamic>>()
+          .map(AppNotification.fromJson)
+          .toList();
+      return Success<List<AppNotification>>(items);
+    } catch (error) {
+      return Failure<List<AppNotification>>(ErrorHandler.handle(error));
+    }
+  }
 
-    _drLe = const DoctorProfile(
-      id: 'doc_le',
-      fullName: 'Dr. Sarah Le',
-      initials: 'SL',
-      avatarColor: Color(0xFF5A9A84),
-      specialty: MedicalSpecialty.pediatrics,
-      hospital: 'City Children Clinic',
-      city: 'Da Nang',
-      yearsOfExperience: 7,
-      rating: 4.95,
-      reviewCount: 42,
-      completedTransfers: 29,
-      licenseNumber: 'VN-MED-102881',
-      credentials: <String>[
-        'MD Pediatrics',
-        'PALS Certified',
-        'Pediatric Pulmonology Fellow',
-      ],
-      bio:
-          'Dedicated pediatrician caring for well-child checkups, respiratory '
-          'follow-ups, and immunization consultations.',
-    );
+  @override
+  Future<Result<void>> markAllNotificationsRead() async {
+    try {
+      await _dio.patch<void>(ApiEndpoints.markAllNotificationsRead);
+      return const Success<void>(null);
+    } catch (error) {
+      return Failure<void>(ErrorHandler.handle(error));
+    }
+  }
 
-    _drHoang = const DoctorProfile(
-      id: 'doc_hoang',
-      fullName: 'Dr. Tuan Hoang',
-      initials: 'TH',
-      avatarColor: Color(0xFFC48A2C),
-      specialty: MedicalSpecialty.orthopedics,
-      hospital: 'Hanoi International Hospital',
-      city: 'Hanoi',
-      yearsOfExperience: 14,
-      rating: 4.85,
-      reviewCount: 36,
-      completedTransfers: 25,
-      licenseNumber: 'VN-MED-061722',
-      credentials: <String>[
-        'MD Orthopedic Surgery',
-        'Sports Medicine Fellowship',
-        'Post-Op Rehab Lead',
-      ],
-      bio:
-          'Orthopedic surgeon specializing in knee arthroscopy and '
-          'post-operative outpatient evaluations.',
-    );
+  static Map<String, dynamic>? _extractObject(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      final inner = data['data'];
+      if (inner is Map<String, dynamic>) {
+        return inner;
+      }
+      return data;
+    }
+    return null;
+  }
 
-    _drVo = const DoctorProfile(
-      id: 'doc_vo',
-      fullName: 'Dr. Mai Vo',
-      initials: 'MV',
-      avatarColor: Color(0xFF7B6BB5),
-      specialty: MedicalSpecialty.dermatology,
-      hospital: 'Saigon Dermatology Studio',
-      city: 'Ho Chi Minh City',
-      yearsOfExperience: 6,
-      rating: 4.8,
-      reviewCount: 19,
-      completedTransfers: 14,
-      licenseNumber: 'VN-MED-114029',
-      credentials: <String>[
-        'MD Dermatology',
-        'Dermoscopy Certified',
-        'Clinical Allergy & Immunology',
-      ],
-      bio:
-          'Clinical dermatologist handling chronic eczema, acne protocols, '
-          'and diagnostic skin screenings.',
-    );
+  static List<dynamic> _extractList(dynamic data) {
+    if (data is List<dynamic>) {
+      return data;
+    }
+    if (data is Map<String, dynamic> && data['data'] is List<dynamic>) {
+      return data['data'] as List<dynamic>;
+    }
+    return const <dynamic>[];
+  }
+}
 
+/// Offline fake-data implementation that mirrors every API operation in memory
+/// with realistic latency so the entire app works without a live backend.
+class MockAppointmentRepository implements AppointmentRepository {
+  MockAppointmentRepository() {
+    _initSeedData();
+  }
+
+  late List<SharedAppointment> _appointments;
+  late List<AppNotification> _notifications;
+
+  void _initSeedData() {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
 
-    _seedAppointments = <SharedAppointment>[
-      // 1. Owned by Dr. Nguyen with incoming pending requests (Demonstrates Steps 4 & 5!)
+    _appointments = <SharedAppointment>[
+      // 1. Owned by Dr. Nguyen with incoming pending requests (Steps 4 & 5)
       SharedAppointment(
         id: 'apt_001',
         title: 'Outpatient Cardiology Follow-Up Block',
@@ -216,14 +276,14 @@ class MockAppointmentRepository implements AppointmentRepository {
         compensationAmount: 420,
         additionalNotes:
             'Dedicated cardiology nurse assists with intake vitals and 12-lead ECGs.',
-        ownerDoctor: _drNguyen,
+        ownerDoctor: MockDoctorSeed.drNguyen,
         status: AppointmentStatus.pendingReview,
         createdAt: now.subtract(const Duration(hours: 6)),
         requests: <TransferRequest>[
           TransferRequest(
             id: 'req_001',
             appointmentId: 'apt_001',
-            requestingDoctor: _drTran,
+            requestingDoctor: MockDoctorSeed.drTran,
             note:
                 'I am free tomorrow morning and already have active EHR access '
                 'at Wing B. Happy to cover all 8 follow-ups seamlessly.',
@@ -232,7 +292,7 @@ class MockAppointmentRepository implements AppointmentRepository {
           TransferRequest(
             id: 'req_002',
             appointmentId: 'apt_001',
-            requestingDoctor: _drPham,
+            requestingDoctor: MockDoctorSeed.drPham,
             note:
                 'Experienced with stable cardiology & hypertension follow-ups. '
                 'Can arrive 20 minutes early for chart handoff.',
@@ -261,14 +321,14 @@ class MockAppointmentRepository implements AppointmentRepository {
             'pressure reviews. 6 scheduled appointments with 30-minute slots.',
         compensationAmount: 380,
         additionalNotes: 'Parking pass available at Reception Desk A.',
-        ownerDoctor: _drTran,
-        acceptedDoctor: _drNguyen,
+        ownerDoctor: MockDoctorSeed.drTran,
+        acceptedDoctor: MockDoctorSeed.drNguyen,
         status: AppointmentStatus.confirmed,
         createdAt: now.subtract(const Duration(days: 2)),
         patientCount: 6,
       ),
 
-      // 3. Open appointment to explore & take over (Steps 2 & 3!)
+      // 3. Open appointment to explore & take over (Steps 2 & 3)
       SharedAppointment(
         id: 'apt_003',
         title: 'Internal Medicine Chronic Care Session',
@@ -290,7 +350,7 @@ class MockAppointmentRepository implements AppointmentRepository {
         additionalNotes:
             'Attending conference overseas; available via Doctor Connect chat '
             'for quick handoff questions.',
-        ownerDoctor: _drPham,
+        ownerDoctor: MockDoctorSeed.drPham,
         status: AppointmentStatus.open,
         createdAt: now.subtract(const Duration(hours: 3)),
         patientCount: 7,
@@ -317,7 +377,7 @@ class MockAppointmentRepository implements AppointmentRepository {
             'follow-ups for ages 1–10. Bilingual pediatric nurse on duty.',
         compensationAmount: 320,
         additionalNotes: 'No procedures scheduled; consultation-only session.',
-        ownerDoctor: _drLe,
+        ownerDoctor: MockDoctorSeed.drLe,
         status: AppointmentStatus.open,
         createdAt: now.subtract(const Duration(hours: 5)),
         patientCount: 9,
@@ -343,7 +403,7 @@ class MockAppointmentRepository implements AppointmentRepository {
             'clearance consultations. Digital X-rays pre-loaded before arrival.',
         compensationAmount: 460,
         additionalNotes: 'Orthopedic PA supports suture checks and scheduling.',
-        ownerDoctor: _drHoang,
+        ownerDoctor: MockDoctorSeed.drHoang,
         status: AppointmentStatus.open,
         createdAt: now.subtract(const Duration(hours: 11)),
         patientCount: 6,
@@ -369,13 +429,13 @@ class MockAppointmentRepository implements AppointmentRepository {
             'DermLite digital dermatoscope provided in suite 3.',
         compensationAmount: 340,
         additionalNotes: 'Light afternoon schedule — 5 patients confirmed.',
-        ownerDoctor: _drVo,
+        ownerDoctor: MockDoctorSeed.drVo,
         status: AppointmentStatus.open,
         createdAt: now.subtract(const Duration(hours: 14)),
         patientCount: 5,
       ),
 
-      // 7. Completed past shift (shows in My Schedule -> Completed & Profile History)
+      // 7. Completed past shift
       SharedAppointment(
         id: 'apt_007',
         title: 'Diagnostic Echocardiography & Consultation',
@@ -394,8 +454,8 @@ class MockAppointmentRepository implements AppointmentRepository {
             'Completed morning diagnostic echo reporting and stable outpatient '
             'follow-ups with full handoff summary signed.',
         compensationAmount: 450,
-        ownerDoctor: _drTran,
-        acceptedDoctor: _drNguyen,
+        ownerDoctor: MockDoctorSeed.drTran,
+        acceptedDoctor: MockDoctorSeed.drNguyen,
         status: AppointmentStatus.completed,
         createdAt: now.subtract(const Duration(days: 8)),
         patientCount: 7,
@@ -420,15 +480,15 @@ class MockAppointmentRepository implements AppointmentRepository {
             'Covered seamlessly by Dr. Linh Tran during regional cardiology '
             'symposium. Zero reschedule impact for patients.',
         compensationAmount: 400,
-        ownerDoctor: _drNguyen,
-        acceptedDoctor: _drTran,
+        ownerDoctor: MockDoctorSeed.drNguyen,
+        acceptedDoctor: MockDoctorSeed.drTran,
         status: AppointmentStatus.completed,
         createdAt: now.subtract(const Duration(days: 14)),
         patientCount: 6,
       ),
     ];
 
-    _seedNotifications = <AppNotification>[
+    _notifications = <AppNotification>[
       AppNotification(
         id: 'notif_001',
         title: 'New takeover request received',
@@ -461,19 +521,255 @@ class MockAppointmentRepository implements AppointmentRepository {
   }
 
   @override
-  Future<Result<List<SharedAppointment>>> fetchAppointments() async {
-    await Future<void>.delayed(const Duration(milliseconds: 320));
+  Future<Result<List<SharedAppointment>>> fetchAppointments({
+    String? query,
+    MedicalSpecialty? specialty,
+    String? city,
+    DateTime? date,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 280));
     return Success<List<SharedAppointment>>(
-      List<SharedAppointment>.from(_seedAppointments),
+      List<SharedAppointment>.from(_appointments),
     );
   }
 
   @override
-  List<AppNotification> getInitialNotifications() {
-    return List<AppNotification>.from(_seedNotifications);
+  Future<Result<SharedAppointment>> fetchAppointmentById(String id) async {
+    await Future<void>.delayed(const Duration(milliseconds: 180));
+    for (final item in _appointments) {
+      if (item.id == id) {
+        return Success<SharedAppointment>(item);
+      }
+    }
+    return const Failure<SharedAppointment>(
+      ServerException(message: 'Appointment not found', statusCode: 404),
+    );
+  }
+
+  @override
+  Future<Result<SharedAppointment>> createAppointment(
+    CreateAppointmentPayload payload,
+  ) async {
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+    final now = DateTime.now();
+    final created = SharedAppointment(
+      id: 'apt_${now.millisecondsSinceEpoch}',
+      title: payload.title.trim(),
+      specialty: payload.specialty,
+      date: DateTime(payload.date.year, payload.date.month, payload.date.day),
+      startTime: payload.startTime,
+      endTime: payload.endTime,
+      locationName: payload.locationName.trim(),
+      locationAddress: payload.locationAddress.trim(),
+      city: payload.city.trim(),
+      requiredQualifications: payload.requiredQualifications,
+      description: payload.description.trim(),
+      compensationAmount: payload.compensationAmount,
+      compensationCurrency: payload.compensationCurrency,
+      additionalNotes: payload.additionalNotes.trim(),
+      ownerDoctor: MockDoctorSeed.drNguyen,
+      status: AppointmentStatus.open,
+      createdAt: now,
+      patientCount: payload.patientCount,
+      isUrgent: payload.isUrgent,
+    );
+
+    _appointments = <SharedAppointment>[created, ..._appointments];
+    _notifications = <AppNotification>[
+      AppNotification(
+        id: 'notif_${now.millisecondsSinceEpoch}',
+        title: 'Appointment published',
+        body:
+            '"${created.title}" is now visible to verified ${payload.specialty.label} doctors.',
+        timestamp: now,
+        type: NotificationType.appointmentPublished,
+        appointmentId: created.id,
+      ),
+      ..._notifications,
+    ];
+
+    return Success<SharedAppointment>(created);
+  }
+
+  @override
+  Future<Result<SharedAppointment>> submitTakeoverRequest({
+    required String appointmentId,
+    required String note,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    final index = _appointments.indexWhere((item) => item.id == appointmentId);
+    if (index == -1) {
+      return const Failure<SharedAppointment>(
+        ServerException(message: 'Appointment not found', statusCode: 404),
+      );
+    }
+
+    final target = _appointments[index];
+    if (target.ownerDoctor.id == MockDoctorSeed.drNguyen.id) {
+      return const Failure<SharedAppointment>(
+        ValidationException(
+          message: 'You cannot request to cover your own appointment.',
+        ),
+      );
+    }
+    if (target.hasRequestFrom(MockDoctorSeed.drNguyen.id)) {
+      return const Failure<SharedAppointment>(
+        ValidationException(
+          message: 'You have already submitted a request for this appointment.',
+        ),
+      );
+    }
+
+    final now = DateTime.now();
+    final newRequest = TransferRequest(
+      id: 'req_${now.millisecondsSinceEpoch}',
+      appointmentId: appointmentId,
+      requestingDoctor: MockDoctorSeed.drNguyen,
+      note: note.trim().isEmpty
+          ? 'Available and qualified to cover this clinic block.'
+          : note.trim(),
+      requestedAt: now,
+    );
+
+    final updated = target.copyWith(
+      status: AppointmentStatus.pendingReview,
+      requests: <TransferRequest>[...target.requests, newRequest],
+    );
+    _appointments[index] = updated;
+
+    _notifications = <AppNotification>[
+      AppNotification(
+        id: 'notif_${now.millisecondsSinceEpoch}',
+        title: 'Takeover request submitted',
+        body:
+            '${target.ownerDoctor.fullName} has been notified of your request '
+            'for "${target.title}".',
+        timestamp: now,
+        type: NotificationType.requestSubmitted,
+        appointmentId: appointmentId,
+      ),
+      ..._notifications,
+    ];
+
+    return Success<SharedAppointment>(updated);
+  }
+
+  @override
+  Future<Result<SharedAppointment>> confirmTakeoverRequest({
+    required String appointmentId,
+    required String requestId,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    final index = _appointments.indexWhere((item) => item.id == appointmentId);
+    if (index == -1) {
+      return const Failure<SharedAppointment>(
+        ServerException(message: 'Appointment not found', statusCode: 404),
+      );
+    }
+
+    final target = _appointments[index];
+    TransferRequest? selected;
+    for (final request in target.requests) {
+      if (request.id == requestId) {
+        selected = request;
+        break;
+      }
+    }
+    if (selected == null) {
+      return const Failure<SharedAppointment>(
+        ServerException(message: 'Transfer request not found', statusCode: 404),
+      );
+    }
+
+    final updatedRequests = target.requests.map((request) {
+      if (request.id == requestId) {
+        return request.copyWith(status: TransferRequestStatus.approved);
+      }
+      return request.copyWith(status: TransferRequestStatus.declined);
+    }).toList();
+
+    final updated = target.copyWith(
+      status: AppointmentStatus.confirmed,
+      acceptedDoctor: selected.requestingDoctor,
+      requests: updatedRequests,
+    );
+    _appointments[index] = updated;
+
+    final now = DateTime.now();
+    _notifications = <AppNotification>[
+      AppNotification(
+        id: 'notif_${now.millisecondsSinceEpoch}',
+        title: 'Appointment transfer confirmed',
+        body:
+            '${selected.requestingDoctor.fullName} is confirmed to cover '
+            '"${target.title}". Confirmation sent to both doctors.',
+        timestamp: now,
+        type: NotificationType.transferConfirmed,
+        appointmentId: appointmentId,
+      ),
+      ..._notifications,
+    ];
+
+    return Success<SharedAppointment>(updated);
+  }
+
+  @override
+  Future<Result<SharedAppointment>> declineTakeoverRequest({
+    required String appointmentId,
+    required String requestId,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 240));
+    final index = _appointments.indexWhere((item) => item.id == appointmentId);
+    if (index == -1) {
+      return const Failure<SharedAppointment>(
+        ServerException(message: 'Appointment not found', statusCode: 404),
+      );
+    }
+
+    final target = _appointments[index];
+    final updatedRequests = target.requests.map((request) {
+      if (request.id == requestId) {
+        return request.copyWith(status: TransferRequestStatus.declined);
+      }
+      return request;
+    }).toList();
+
+    final hasRemainingPending = updatedRequests.any(
+      (request) => request.status == TransferRequestStatus.pending,
+    );
+
+    final updated = target.copyWith(
+      status: hasRemainingPending
+          ? AppointmentStatus.pendingReview
+          : AppointmentStatus.open,
+      requests: updatedRequests,
+    );
+    _appointments[index] = updated;
+
+    return Success<SharedAppointment>(updated);
+  }
+
+  @override
+  Future<Result<List<AppNotification>>> fetchNotifications() async {
+    await Future<void>.delayed(const Duration(milliseconds: 180));
+    return Success<List<AppNotification>>(
+      List<AppNotification>.from(_notifications),
+    );
+  }
+
+  @override
+  Future<Result<void>> markAllNotificationsRead() async {
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    _notifications =
+        _notifications.map((item) => item.copyWith(isRead: true)).toList();
+    return const Success<void>(null);
   }
 }
 
-final appointmentRepositoryProvider = Provider<AppointmentRepository>(
-  (ref) => MockAppointmentRepository(),
-);
+final appointmentRepositoryProvider = Provider<AppointmentRepository>((ref) {
+  final config = ref.watch(appConfigProvider);
+  if (config.useMockData) {
+    return MockAppointmentRepository();
+  }
+  return RemoteAppointmentRepository(ref.watch(dioProvider));
+});

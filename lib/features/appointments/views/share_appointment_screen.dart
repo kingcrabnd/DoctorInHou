@@ -45,6 +45,7 @@ class _ShareAppointmentScreenState
   String _selectedCity = 'Ho Chi Minh City';
   int _patientCount = 6;
   bool _isUrgent = false;
+  bool _isPublishing = false;
 
   final Set<String> _selectedQualifications = <String>{
     'Board Certified',
@@ -200,7 +201,8 @@ class _ShareAppointmentScreenState
       return;
     }
 
-    final created = ref
+    setState(() => _isPublishing = true);
+    final result = await ref
         .read(appointmentsViewModelProvider.notifier)
         .publishAppointment(
           title: _titleController.text,
@@ -222,6 +224,19 @@ class _ShareAppointmentScreenState
           patientCount: _patientCount,
           isUrgent: _isUrgent,
         );
+
+    if (!mounted) {
+      return;
+    }
+    setState(() => _isPublishing = false);
+
+    final created = result.when(
+      success: (appointment) => appointment,
+      failure: (error) {
+        context.showSnackBar(error.message, isError: true);
+        return null;
+      },
+    );
 
     if (created == null || !mounted) {
       return;
@@ -331,14 +346,26 @@ class _ShareAppointmentScreenState
                   Expanded(
                     flex: 2,
                     child: FilledButton.icon(
-                      onPressed: _currentStep < 2 ? _nextStep : _publish,
-                      icon: Icon(
-                        _currentStep < 2
-                            ? Icons.arrow_forward_rounded
-                            : Icons.publish_rounded,
-                      ),
+                      onPressed: _isPublishing
+                          ? null
+                          : (_currentStep < 2 ? _nextStep : _publish),
+                      icon: _isPublishing
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Icon(
+                              _currentStep < 2
+                                  ? Icons.arrow_forward_rounded
+                                  : Icons.publish_rounded,
+                            ),
                       label: Text(
-                        _currentStep < 2 ? 'Continue' : 'Publish Appointment',
+                        _isPublishing
+                            ? 'Publishing...'
+                            : (_currentStep < 2
+                                ? 'Continue'
+                                : 'Publish Appointment'),
                       ),
                     ),
                   ),

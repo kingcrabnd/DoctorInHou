@@ -9,6 +9,7 @@ import 'package:doctor_in_hou/core/theme/app_spacing.dart';
 import 'package:doctor_in_hou/core/utils/extensions/build_context_ext.dart';
 import 'package:doctor_in_hou/core/widgets/doctor_avatar.dart';
 import 'package:doctor_in_hou/core/widgets/empty_state_view.dart';
+import 'package:doctor_in_hou/core/widgets/error_view.dart';
 import 'package:doctor_in_hou/features/messages/viewmodels/messages_viewmodel.dart';
 
 /// Direct doctor-to-doctor conversation thread linked to a shared appointment.
@@ -27,6 +28,7 @@ class ChatScreen extends ConsumerStatefulWidget {
 class _ChatScreenState extends ConsumerState<ChatScreen> {
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+  bool _isSending = false;
 
   @override
   void dispose() {
@@ -35,270 +37,309 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     super.dispose();
   }
 
-  void _sendMessage() {
+  Future<void> _sendMessage() async {
     final text = _messageController.text.trim();
-    if (text.isEmpty) {
+    if (text.isEmpty || _isSending) {
       return;
     }
-    ref.read(messagesViewModelProvider.notifier).sendMessage(
+
+    setState(() => _isSending = true);
+    final result = await ref.read(messagesViewModelProvider.notifier).sendMessage(
           conversationId: widget.conversationId,
           text: text,
         );
-    _messageController.clear();
 
-    Future<void>.delayed(const Duration(milliseconds: 80), () {
-      if (_scrollController.hasClients) {
-        _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOut,
-        );
-      }
-    });
+    if (!mounted) {
+      return;
+    }
+    setState(() => _isSending = false);
+
+    result.when(
+      success: (_) {
+        _messageController.clear();
+        Future<void>.delayed(const Duration(milliseconds: 80), () {
+          if (_scrollController.hasClients) {
+            _scrollController.animateTo(
+              _scrollController.position.maxScrollExtent,
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOut,
+            );
+          }
+        });
+      },
+      failure: (error) => context.showSnackBar(error.message, isError: true),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(messagesViewModelProvider);
-    final conversation = state.findById(widget.conversationId);
+    final asyncState = ref.watch(messagesViewModelProvider);
 
-    if (conversation == null) {
-      return Scaffold(
+    return asyncState.when(
+      loading: () => Scaffold(
         appBar: AppBar(title: const Text('Chat')),
-        body: const EmptyStateView(
-          icon: Icons.chat_bubble_outline_rounded,
-          title: 'Conversation not found',
-          subtitle: 'Return to Messages to open an active thread.',
-        ),
-      );
-    }
-
-    final peer = conversation.peerDoctor;
-
-    return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 0,
-        title: Row(
-          children: <Widget>[
-            DoctorAvatar(
-              initials: peer.initials,
-              backgroundColor: peer.avatarColor,
-              radius: 19,
-              isVerified: peer.isVerified,
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    peer.fullName,
-                    style: context.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  Text(
-                    '${peer.specialty.label} • ${peer.hospital}',
-                    style: context.textTheme.labelSmall?.copyWith(
-                      color: context.colorScheme.onSurfaceVariant,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-          ],
+        body: const Center(child: CircularProgressIndicator()),
+      ),
+      error: (error, _) => Scaffold(
+        appBar: AppBar(title: const Text('Chat')),
+        body: ErrorView(
+          message: error.toString(),
+          onRetry: () => ref.invalidate(messagesViewModelProvider),
         ),
       ),
-      body: Column(
-        children: <Widget>[
-          // Appointment Context Banner
-          if (conversation.appointmentId != null &&
-              conversation.appointmentTitle != null)
-            InkWell(
-              onTap: () => context.push(
-                RoutePaths.appointmentDetailLocation(
-                  conversation.appointmentId!,
+      data: (state) {
+        final conversation = state.findById(widget.conversationId);
+
+        if (conversation == null) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('Chat')),
+            body: const EmptyStateView(
+              icon: Icons.chat_bubble_outline_rounded,
+              title: 'Conversation not found',
+              subtitle: 'Return to Messages to open an active thread.',
+            ),
+          );
+        }
+
+        final peer = conversation.peerDoctor;
+
+        return Scaffold(
+          appBar: AppBar(
+            titleSpacing: 0,
+            title: Row(
+              children: <Widget>[
+                DoctorAvatar(
+                  initials: peer.initials,
+                  backgroundColor: peer.avatarColor,
+                  radius: 19,
+                  isVerified: peer.isVerified,
                 ),
-              ),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.sm,
-                ),
-                decoration: BoxDecoration(
-                  color: context.colorScheme.primaryContainer
-                      .withValues(alpha: 0.55),
-                  border: Border(
-                    bottom: BorderSide(
-                      color: context.colorScheme.outlineVariant,
-                    ),
-                  ),
-                ),
-                child: Row(
-                  children: <Widget>[
-                    Icon(
-                      Icons.event_note_rounded,
-                      size: 18,
-                      color: context.colorScheme.primary,
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    Expanded(
-                      child: Text(
-                        conversation.appointmentTitle!,
-                        style: context.textTheme.labelMedium?.copyWith(
-                          color: context.colorScheme.onPrimaryContainer,
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        peer.fullName,
+                        style: context.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      size: 18,
-                      color: context.colorScheme.primary,
-                    ),
-                  ],
+                      Text(
+                        '${peer.specialty.label} • ${peer.hospital}',
+                        style: context.textTheme.labelSmall?.copyWith(
+                          color: context.colorScheme.onSurfaceVariant,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+              ],
             ),
-
-          // Message Stream
-          Expanded(
-            child: ListView.builder(
-              controller: _scrollController,
-              padding: const EdgeInsets.all(AppSpacing.md),
-              itemCount: conversation.messages.length,
-              itemBuilder: (context, index) {
-                final message = conversation.messages[index];
-                final isMe = message.senderId == state.currentDoctorId;
-
-                return Align(
-                  alignment:
-                      isMe ? Alignment.centerRight : Alignment.centerLeft,
-                  child: Container(
-                    constraints: BoxConstraints(
-                      maxWidth: MediaQuery.of(context).size.width * 0.78,
+          ),
+          body: Column(
+            children: <Widget>[
+              // Appointment Context Banner
+              if (conversation.appointmentId != null &&
+                  conversation.appointmentTitle != null)
+                InkWell(
+                  onTap: () => context.push(
+                    RoutePaths.appointmentDetailLocation(
+                      conversation.appointmentId!,
                     ),
-                    margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+                  ),
+                  child: Container(
+                    width: double.infinity,
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.md,
-                      vertical: AppSpacing.sm + 2,
+                      vertical: AppSpacing.sm,
                     ),
                     decoration: BoxDecoration(
-                      color: isMe
-                          ? AppColors.primary
-                          : context.colorScheme.surface,
-                      borderRadius: BorderRadius.only(
-                        topLeft: const Radius.circular(20),
-                        topRight: const Radius.circular(20),
-                        bottomLeft: Radius.circular(isMe ? 20 : 6),
-                        bottomRight: Radius.circular(isMe ? 6 : 20),
+                      color: context.colorScheme.primaryContainer
+                          .withValues(alpha: 0.55),
+                      border: Border(
+                        bottom: BorderSide(
+                          color: context.colorScheme.outlineVariant,
+                        ),
                       ),
-                      border: isMe
-                          ? null
-                          : Border.all(
-                              color: context.colorScheme.outlineVariant,
-                            ),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
+                    child: Row(
                       children: <Widget>[
-                        Text(
-                          message.text,
-                          style: context.textTheme.bodyMedium?.copyWith(
-                            color: isMe
-                                ? Colors.white
-                                : context.colorScheme.onSurface,
+                        Icon(
+                          Icons.event_note_rounded,
+                          size: 18,
+                          color: context.colorScheme.primary,
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        Expanded(
+                          child: Text(
+                            conversation.appointmentTitle!,
+                            style: context.textTheme.labelMedium?.copyWith(
+                              color: context.colorScheme.onPrimaryContainer,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            Text(
-                              DateFormat('h:mm a').format(message.sentAt),
-                              style: context.textTheme.labelSmall?.copyWith(
-                                fontSize: 11,
-                                color: isMe
-                                    ? Colors.white.withValues(alpha: 0.8)
-                                    : context.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            if (isMe) ...<Widget>[
-                              const SizedBox(width: 4),
-                              Icon(
-                                Icons.done_all_rounded,
-                                size: 14,
-                                color: message.isRead
-                                    ? AppColors.accent
-                                    : Colors.white.withValues(alpha: 0.75),
-                              ),
-                            ],
-                          ],
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 18,
+                          color: context.colorScheme.primary,
                         ),
                       ],
                     ),
                   ),
-                );
-              },
-            ),
-          ),
+                ),
 
-          // Message Composer
-          Container(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.xs,
-              AppSpacing.md,
-              AppSpacing.md,
-            ),
-            decoration: BoxDecoration(
-              color: context.colorScheme.surface,
-              border: Border(
-                top: BorderSide(color: context.colorScheme.outlineVariant),
-              ),
-            ),
-            child: SafeArea(
-              top: false,
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: TextField(
-                      controller: _messageController,
-                      textInputAction: TextInputAction.send,
-                      onSubmitted: (_) => _sendMessage(),
-                      decoration: InputDecoration(
-                        hintText: 'Write a clinical handoff message...',
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.md,
-                          vertical: AppSpacing.sm,
+              // Message Stream
+              Expanded(
+                child: ListView.builder(
+                  controller: _scrollController,
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  itemCount: conversation.messages.length,
+                  itemBuilder: (context, index) {
+                    final message = conversation.messages[index];
+                    final isMe = message.senderId == state.currentDoctorId;
+
+                    return Align(
+                      alignment:
+                          isMe ? Alignment.centerRight : Alignment.centerLeft,
+                      child: Container(
+                        constraints: BoxConstraints(
+                          maxWidth: MediaQuery.of(context).size.width * 0.78,
                         ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(AppRadius.full),
-                          borderSide: BorderSide(
-                            color: context.colorScheme.outlineVariant,
+                        margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.sm + 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isMe
+                              ? AppColors.primary
+                              : context.colorScheme.surface,
+                          borderRadius: BorderRadius.only(
+                            topLeft: const Radius.circular(20),
+                            topRight: const Radius.circular(20),
+                            bottomLeft: Radius.circular(isMe ? 20 : 6),
+                            bottomRight: Radius.circular(isMe ? 6 : 20),
+                          ),
+                          border: isMe
+                              ? null
+                              : Border.all(
+                                  color: context.colorScheme.outlineVariant,
+                                ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: <Widget>[
+                            Text(
+                              message.text,
+                              style: context.textTheme.bodyMedium?.copyWith(
+                                color: isMe
+                                    ? Colors.white
+                                    : context.colorScheme.onSurface,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                Text(
+                                  DateFormat('h:mm a').format(message.sentAt),
+                                  style: context.textTheme.labelSmall?.copyWith(
+                                    fontSize: 11,
+                                    color: isMe
+                                        ? Colors.white.withValues(alpha: 0.8)
+                                        : context.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                if (isMe) ...<Widget>[
+                                  const SizedBox(width: 4),
+                                  Icon(
+                                    Icons.done_all_rounded,
+                                    size: 14,
+                                    color: message.isRead
+                                        ? AppColors.accent
+                                        : Colors.white.withValues(alpha: 0.75),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+
+              // Message Composer
+              Container(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.xs,
+                  AppSpacing.md,
+                  AppSpacing.md,
+                ),
+                decoration: BoxDecoration(
+                  color: context.colorScheme.surface,
+                  border: Border(
+                    top: BorderSide(color: context.colorScheme.outlineVariant),
+                  ),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: TextField(
+                          controller: _messageController,
+                          enabled: !_isSending,
+                          textInputAction: TextInputAction.send,
+                          onSubmitted: (_) => _sendMessage(),
+                          decoration: InputDecoration(
+                            hintText: 'Write a clinical handoff message...',
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.md,
+                              vertical: AppSpacing.sm,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius:
+                                  BorderRadius.circular(AppRadius.full),
+                              borderSide: BorderSide(
+                                color: context.colorScheme.outlineVariant,
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
+                      const SizedBox(width: AppSpacing.xs),
+                      IconButton.filled(
+                        tooltip: 'Send',
+                        onPressed: _isSending ? null : _sendMessage,
+                        icon: _isSending
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(Icons.send_rounded),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: AppSpacing.xs),
-                  IconButton.filled(
-                    tooltip: 'Send',
-                    onPressed: _sendMessage,
-                    icon: const Icon(Icons.send_rounded),
-                  ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

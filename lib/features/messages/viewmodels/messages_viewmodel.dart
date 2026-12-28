@@ -1,10 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:doctor_in_hou/core/error/app_exception.dart';
+import 'package:doctor_in_hou/core/error/result.dart';
 import 'package:doctor_in_hou/features/appointments/models/doctor_profile.dart';
-import 'package:doctor_in_hou/features/appointments/repositories/appointment_repository.dart';
 import 'package:doctor_in_hou/features/messages/models/conversation.dart';
 import 'package:doctor_in_hou/features/messages/repositories/messages_repository.dart';
+import 'package:doctor_in_hou/features/profile/repositories/profile_repository.dart';
 
 /// Immutable messaging state holding conversations and active search query.
 @immutable
@@ -30,9 +32,10 @@ class MessagesState {
       return conversations;
     }
     return conversations.where((conv) {
-      final text = '${conv.peerDoctor.fullName} ${conv.peerDoctor.specialty.label} '
-              '${conv.appointmentTitle ?? ''} ${conv.lastMessage?.text ?? ''}'
-          .toLowerCase();
+      final text =
+          '${conv.peerDoctor.fullName} ${conv.peerDoctor.specialty.label} '
+                  '${conv.appointmentTitle ?? ''} ${conv.lastMessage?.text ?? ''}'
+              .toLowerCase();
       return text.contains(query);
     }).toList();
   }
@@ -58,115 +61,163 @@ class MessagesState {
   }
 }
 
-/// ViewModel managing doctor conversations, read receipts, and chat actions.
-class MessagesViewModel extends Notifier<MessagesState> {
+/// Async ViewModel orchestrating all Messaging API calls (`GET/POST/PATCH`).
+class MessagesViewModel extends AsyncNotifier<MessagesState> {
   @override
-  MessagesState build() {
-    final appointmentRepo = ref.watch(appointmentRepositoryProvider);
-    final messagesRepo = ref.watch(messagesRepositoryProvider);
+  Future<MessagesState> build() async {
+    return _fetchInitialMessages();
+  }
+
+  Future<MessagesState> _fetchInitialMessages({
+    String searchQuery = '',
+  }) async {
+    final profileRepo = ref.read(profileRepositoryProvider);
+    final messagesRepo = ref.read(messagesRepositoryProvider);
+
+    final doctorFuture = profileRepo.fetchCurrentDoctorProfile();
+    final conversationsFuture = messagesRepo.fetchConversations();
+
+    final doctorResult = await doctorFuture;
+    final conversationsResult = await conversationsFuture;
+
+    final doctor = doctorResult.when(
+      success: (profile) => profile,
+      failure: (error) => throw error,
+    );
+    final conversations = conversationsResult.when(
+      success: (list) => list,
+      failure: (error) => throw error,
+    );
+
     return MessagesState(
-      currentDoctorId: appointmentRepo.currentDoctor.id,
-      conversations: messagesRepo.fetchInitialConversations(),
+      currentDoctorId: doctor.id,
+      conversations: conversations,
+      searchQuery: searchQuery,
+    );
+  }
+
+  /// Refreshes all conversations from `GET /conversations`.
+  Future<void> refresh() async {
+    final currentQuery = state.valueOrNull?.searchQuery ?? '';
+    state = await AsyncValue.guard(
+      () => _fetchInitialMessages(searchQuery: currentQuery),
     );
   }
 
   void updateSearchQuery(String query) {
-    state = state.copyWith(searchQuery: query);
+    final current = state.valueOrNull;
+    if (current == null) {
+      return;
+    }
+    state = AsyncData<MessagesState>(current.copyWith(searchQuery: query));
   }
 
-  /// Opens an existing conversation with [peerDoctor] or creates a new one
-  /// linked to an appointment, returning its conversation ID.
-  String openOrCreateConversation({
+  /// Calls `POST /conversations` to open or create a thread with [peerDoctor].
+  Future<Result<Conversation>> openOrCreateConversation({
     required DoctorProfile peerDoctor,
     String? appointmentId,
     String? appointmentTitle,
-  }) {
-    for (final conv in state.conversations) {
-      if (conv.peerDoctor.id == peerDoctor.id) {
-        markConversationRead(conv.id);
-        return conv.id;
-      }
+  }) async {
+    final current = state.valueOrNull ?? await future;
+
+    final result = await ref
+        .read(messagesRepositoryProvider)
+        .openOrCreateConversation(
+          peerDoctor: peerDoctor,
+          appointmentId: appointmentId,
+          appointmentTitle: appointmentTitle,
+        );
+
+    if (result case Success<Conversation>(data: final opened)) {
+      final exists = current.conversations.any((c) => c.id == opened.id);
+      final updatedList = exists
+          ? current.conversations
+              .map((c) => c.id == opened.id ? opened : c)
+              .toList()
+          : <Conversation>[opened, ...current.conversations];
+
+      state = AsyncData<MessagesState>(
+        current.copyWith(conversations: updatedList),
+      );
     }
 
-    final newId = 'conv_${peerDoctor.id}';
-    final created = Conversation(
-      id: newId,
-      peerDoctor: peerDoctor,
-      appointmentId: appointmentId,
-      appointmentTitle: appointmentTitle,
-      isPeerOnline: true,
-      messages: <ChatMessage>[
-        ChatMessage(
-          id: 'msg_intro_${DateTime.now().millisecondsSinceEpoch}',
-          senderId: peerDoctor.id,
-          text: appointmentTitle != null
-              ? 'Hello! Feel free to reach out regarding "$appointmentTitle".'
-              : 'Hello! How can we coordinate on clinic coverage?',
-          sentAt: DateTime.now(),
-        ),
-      ],
-    );
-
-    state = state.copyWith(
-      conversations: <Conversation>[created, ...state.conversations],
-    );
-    return newId;
+    return result;
   }
 
-  void markConversationRead(String conversationId) {
-    final updated = state.conversations.map((conv) {
-      if (conv.id != conversationId) {
-        return conv;
-      }
-      return conv.copyWith(
-        unreadCount: 0,
-        messages:
-            conv.messages.map((msg) => msg.copyWith(isRead: true)).toList(),
-      );
-    }).toList();
-    state = state.copyWith(conversations: updated);
-  }
-
-  void sendMessage({
-    required String conversationId,
-    required String text,
-  }) {
-    final trimmed = text.trim();
-    if (trimmed.isEmpty) {
+  /// Calls `PATCH /conversations/:id/read`.
+  Future<void> markConversationRead(String conversationId) async {
+    final current = state.valueOrNull;
+    if (current == null) {
       return;
     }
 
-    final now = DateTime.now();
-    final message = ChatMessage(
-      id: 'msg_${now.millisecondsSinceEpoch}',
-      senderId: state.currentDoctorId,
-      text: trimmed,
-      sentAt: now,
-    );
+    final result = await ref
+        .read(messagesRepositoryProvider)
+        .markConversationRead(conversationId);
 
-    final updated = <Conversation>[];
-    Conversation? movedToTop;
-
-    for (final conv in state.conversations) {
-      if (conv.id == conversationId) {
-        movedToTop = conv.copyWith(
+    if (result.isSuccess) {
+      final updated = current.conversations.map((conv) {
+        if (conv.id != conversationId) {
+          return conv;
+        }
+        return conv.copyWith(
           unreadCount: 0,
-          messages: <ChatMessage>[...conv.messages, message],
+          messages:
+              conv.messages.map((msg) => msg.copyWith(isRead: true)).toList(),
         );
-      } else {
-        updated.add(conv);
+      }).toList();
+      state = AsyncData<MessagesState>(
+        current.copyWith(conversations: updated),
+      );
+    }
+  }
+
+  /// Calls `POST /conversations/:id/messages`.
+  Future<Result<ChatMessage>> sendMessage({
+    required String conversationId,
+    required String text,
+  }) async {
+    final current = state.valueOrNull;
+    if (current == null) {
+      return const Failure<ChatMessage>(
+        UnknownException(message: 'Messages state is not ready yet.'),
+      );
+    }
+
+    final result = await ref.read(messagesRepositoryProvider).sendMessage(
+          conversationId: conversationId,
+          text: text,
+        );
+
+    if (result case Success<ChatMessage>(data: final sent)) {
+      final remaining = <Conversation>[];
+      Conversation? movedToTop;
+
+      for (final conv in current.conversations) {
+        if (conv.id == conversationId) {
+          movedToTop = conv.copyWith(
+            unreadCount: 0,
+            messages: <ChatMessage>[...conv.messages, sent],
+          );
+        } else {
+          remaining.add(conv);
+        }
+      }
+
+      if (movedToTop != null) {
+        state = AsyncData<MessagesState>(
+          current.copyWith(
+            conversations: <Conversation>[movedToTop, ...remaining],
+          ),
+        );
       }
     }
 
-    if (movedToTop != null) {
-      state = state.copyWith(
-        conversations: <Conversation>[movedToTop, ...updated],
-      );
-    }
+    return result;
   }
 }
 
 final messagesViewModelProvider =
-    NotifierProvider<MessagesViewModel, MessagesState>(
+    AsyncNotifierProvider<MessagesViewModel, MessagesState>(
   MessagesViewModel.new,
 );

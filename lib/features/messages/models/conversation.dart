@@ -13,11 +13,35 @@ class ChatMessage {
     this.isRead = true,
   });
 
+  factory ChatMessage.fromJson(Map<String, dynamic> json) {
+    return ChatMessage(
+      id: (json['id'] ?? '').toString(),
+      senderId: (json['sender_id'] ?? json['senderId'] ?? '').toString(),
+      text: (json['text'] ?? json['content'] ?? '') as String,
+      sentAt: DateTime.tryParse(
+            (json['sent_at'] ?? json['sentAt'] ?? json['created_at'] ?? '')
+                as String,
+          ) ??
+          DateTime.now(),
+      isRead: (json['is_read'] ?? json['isRead'] ?? true) as bool,
+    );
+  }
+
   final String id;
   final String senderId;
   final String text;
   final DateTime sentAt;
   final bool isRead;
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'id': id,
+      'sender_id': senderId,
+      'text': text,
+      'sent_at': sentAt.toIso8601String(),
+      'is_read': isRead,
+    };
+  }
 
   ChatMessage copyWith({bool? isRead}) {
     return ChatMessage(
@@ -43,6 +67,34 @@ class Conversation {
     this.isPeerOnline = false,
   });
 
+  factory Conversation.fromJson(Map<String, dynamic> json) {
+    final rawMessages = json['messages'];
+    final messages = rawMessages is List<dynamic>
+        ? rawMessages
+            .whereType<Map<String, dynamic>>()
+            .map(ChatMessage.fromJson)
+            .toList()
+        : const <ChatMessage>[];
+
+    return Conversation(
+      id: (json['id'] ?? '').toString(),
+      peerDoctor: DoctorProfile.fromJson(
+        (json['peer_doctor'] ??
+                json['peerDoctor'] ??
+                const <String, dynamic>{}) as Map<String, dynamic>,
+      ),
+      messages: messages,
+      appointmentId:
+          (json['appointment_id'] ?? json['appointmentId'])?.toString(),
+      appointmentTitle:
+          (json['appointment_title'] ?? json['appointmentTitle']) as String?,
+      unreadCount:
+          ((json['unread_count'] ?? json['unreadCount'] ?? 0) as num).toInt(),
+      isPeerOnline:
+          (json['is_peer_online'] ?? json['isPeerOnline'] ?? false) as bool,
+    );
+  }
+
   final String id;
   final DoctorProfile peerDoctor;
   final List<ChatMessage> messages;
@@ -52,6 +104,18 @@ class Conversation {
   final bool isPeerOnline;
 
   ChatMessage? get lastMessage => messages.isEmpty ? null : messages.last;
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'id': id,
+      'peer_doctor': peerDoctor.toJson(),
+      'messages': messages.map((item) => item.toJson()).toList(),
+      'appointment_id': appointmentId,
+      'appointment_title': appointmentTitle,
+      'unread_count': unreadCount,
+      'is_peer_online': isPeerOnline,
+    };
+  }
 
   Conversation copyWith({
     List<ChatMessage>? messages,

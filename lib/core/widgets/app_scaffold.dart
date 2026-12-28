@@ -25,7 +25,8 @@ class AppScaffold extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final unreadMessages = ref.watch(
-      messagesViewModelProvider.select((state) => state.totalUnreadCount),
+      messagesViewModelProvider
+          .select((asyncState) => asyncState.valueOrNull?.totalUnreadCount ?? 0),
     );
     final showShareFab = navigationShell.currentIndex <= 2;
 
