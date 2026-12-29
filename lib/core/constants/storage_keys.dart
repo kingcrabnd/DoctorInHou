@@ -8,5 +8,6 @@ abstract final class StorageKeys {
   // FlutterSecureStorage (sensitive credentials)
   static const String accessToken = 'auth_access_token';
   static const String refreshToken = 'auth_refresh_token';
+  static const String idToken = 'auth_id_token';
   static const String userJson = 'auth_user_json';
 }

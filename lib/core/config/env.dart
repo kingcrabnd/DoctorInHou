@@ -31,7 +31,27 @@ abstract final class Env {
 
   static const String apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'https://api-dev.doctorinhou.example.com/v1',
+    defaultValue: 'http://localhost:8080/api/v1',
+  );
+
+  static const String keycloakIssuerUrl = String.fromEnvironment(
+    'KEYCLOAK_ISSUER_URL',
+    defaultValue: 'http://localhost:8088/realms/app-realm',
+  );
+
+  static const String keycloakClientId = String.fromEnvironment(
+    'KEYCLOAK_CLIENT_ID',
+    defaultValue: 'mobile-client',
+  );
+
+  static const String keycloakRedirectUri = String.fromEnvironment(
+    'KEYCLOAK_REDIRECT_URI',
+    defaultValue: 'com.doctorinhou.app://callback',
+  );
+
+  static const String keycloakPostLogoutRedirectUri = String.fromEnvironment(
+    'KEYCLOAK_POST_LOGOUT_REDIRECT_URI',
+    defaultValue: 'com.doctorinhou.app://logout',
   );
 
   static const bool enableLogging = bool.fromEnvironment(

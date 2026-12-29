@@ -37,6 +37,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get signIn => 'Sign In';
 
   @override
+  String get signInWithKeycloak => 'Sign in with Keycloak';
+
+  @override
+  String get keycloakAuthSubtitle =>
+      'Sign in securely using your Keycloak clinician account (OAuth 2.0 + PKCE).';
+
+  @override
   String get signOut => 'Sign Out';
 
   @override

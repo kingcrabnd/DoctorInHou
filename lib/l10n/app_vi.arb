@@ -9,6 +9,8 @@
   "passwordLabel": "Mật khẩu",
   "passwordHint": "Nhập mật khẩu của bạn",
   "signIn": "Đăng nhập",
+  "signInWithKeycloak": "Đăng nhập qua Keycloak",
+  "keycloakAuthSubtitle": "Xác thực an toàn bằng tài khoản bác sĩ Keycloak (OAuth 2.0 + PKCE).",
   "signOut": "Đăng xuất",
   "continueAsDemoDoctor": "Tiếp tục với BS. Nguyễn (Demo)",
   "demoHint": "Chế độ Demo: nhập email hợp lệ và mật khẩu từ 6 ký tự trở lên",

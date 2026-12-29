@@ -10,6 +10,10 @@ class AppConfig {
     required this.environment,
     required this.appName,
     required this.apiBaseUrl,
+    required this.keycloakIssuerUrl,
+    required this.keycloakClientId,
+    required this.keycloakRedirectUri,
+    required this.keycloakPostLogoutRedirectUri,
     required this.enableLogging,
     required this.useMockData,
     this.connectTimeout = const Duration(seconds: 20),
@@ -23,6 +27,10 @@ class AppConfig {
       environment: resolvedEnv,
       appName: Env.appName,
       apiBaseUrl: Env.apiBaseUrl,
+      keycloakIssuerUrl: Env.keycloakIssuerUrl,
+      keycloakClientId: Env.keycloakClientId,
+      keycloakRedirectUri: Env.keycloakRedirectUri,
+      keycloakPostLogoutRedirectUri: Env.keycloakPostLogoutRedirectUri,
       enableLogging: resolvedEnv.isProd ? false : Env.enableLogging,
       useMockData: resolvedEnv.isProd ? false : Env.useMockData,
     );
@@ -31,6 +39,10 @@ class AppConfig {
   final AppEnvironment environment;
   final String appName;
   final String apiBaseUrl;
+  final String keycloakIssuerUrl;
+  final String keycloakClientId;
+  final String keycloakRedirectUri;
+  final String keycloakPostLogoutRedirectUri;
   final bool enableLogging;
   final bool useMockData;
   final Duration connectTimeout;
@@ -38,6 +50,15 @@ class AppConfig {
   final Duration sendTimeout;
 
   bool get showDebugBanner => !environment.isProd;
+
+  String get keycloakDiscoveryUrl =>
+      '$keycloakIssuerUrl/.well-known/openid-configuration';
+
+  String get keycloakTokenEndpoint =>
+      '$keycloakIssuerUrl/protocol/openid-connect/token';
+
+  bool get allowInsecureKeycloakConnections =>
+      !environment.isProd && keycloakIssuerUrl.startsWith('http://');
 }
 
 /// Overridden in `bootstrap.dart` with the active flavor's [AppConfig].

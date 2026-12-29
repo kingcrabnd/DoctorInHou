@@ -149,6 +149,18 @@ abstract class AppLocalizations {
   /// **'Sign In'**
   String get signIn;
 
+  /// No description provided for @signInWithKeycloak.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with Keycloak'**
+  String get signInWithKeycloak;
+
+  /// No description provided for @keycloakAuthSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in securely using your Keycloak clinician account (OAuth 2.0 + PKCE).'**
+  String get keycloakAuthSubtitle;
+
   /// No description provided for @signOut.
   ///
   /// In en, this message translates to:

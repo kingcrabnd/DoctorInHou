@@ -34,6 +34,7 @@ final dioProvider = Provider<Dio>((ref) {
   final dio = Dio(baseOptions)
     ..interceptors.addAll(<Interceptor>[
       AuthInterceptor(
+        config: config,
         secureStorage: secureStorage,
         refreshDio: refreshDio,
         onSessionExpired: onSessionExpired,

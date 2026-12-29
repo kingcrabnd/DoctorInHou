@@ -4,8 +4,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:doctor_in_hou/core/network/dio_client.dart';
+import 'package:doctor_in_hou/features/appointments/viewmodels/appointments_viewmodel.dart';
 import 'package:doctor_in_hou/features/auth/models/user_model.dart';
 import 'package:doctor_in_hou/features/auth/repositories/auth_repository.dart';
+import 'package:doctor_in_hou/features/messages/viewmodels/messages_viewmodel.dart';
+import 'package:doctor_in_hou/features/profile/viewmodels/profile_viewmodel.dart';
 
 /// Immutable UI state managed by [AuthViewModel].
 @immutable
@@ -54,6 +57,13 @@ class AuthViewModel extends Notifier<AuthState> {
     return const AuthState();
   }
 
+  void _invalidateUserScopedProviders() {
+    ref
+      ..invalidate(appointmentsViewModelProvider)
+      ..invalidate(messagesViewModelProvider)
+      ..invalidate(profileViewModelProvider);
+  }
+
   Future<void> restoreSession() async {
     final result = await ref.read(authRepositoryProvider).getCurrentUser();
     result.when(
@@ -88,6 +98,7 @@ class AuthViewModel extends Notifier<AuthState> {
 
     return result.when(
       success: (user) {
+        _invalidateUserScopedProviders();
         state = state.copyWith(
           user: user,
           isLoading: false,
@@ -106,13 +117,41 @@ class AuthViewModel extends Notifier<AuthState> {
     );
   }
 
+  Future<bool> signInWithKeycloak() async {
+    state = state.copyWith(isLoading: true, clearError: true);
+
+    final result = await ref.read(authRepositoryProvider).signInWithKeycloak();
+
+    return result.when(
+      success: (user) {
+        _invalidateUserScopedProviders();
+        state = state.copyWith(
+          user: user,
+          isLoading: false,
+          isInitialized: true,
+          clearError: true,
+        );
+        return true;
+      },
+      failure: (error) {
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage: error.code == 'AUTH_CANCELLED' ? null : error.message,
+        );
+        return false;
+      },
+    );
+  }
+
   Future<void> signOut() async {
     state = state.copyWith(isLoading: true, clearError: true);
     await ref.read(authRepositoryProvider).signOut();
+    _invalidateUserScopedProviders();
     state = const AuthState(isInitialized: true);
   }
 
   Future<void> forceLocalSignOut() async {
+    _invalidateUserScopedProviders();
     state = const AuthState(isInitialized: true);
   }
 

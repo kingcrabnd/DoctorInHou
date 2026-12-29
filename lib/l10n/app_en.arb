@@ -9,6 +9,8 @@
   "passwordLabel": "Password",
   "passwordHint": "Enter your password",
   "signIn": "Sign In",
+  "signInWithKeycloak": "Sign in with Keycloak",
+  "keycloakAuthSubtitle": "Sign in securely using your Keycloak clinician account (OAuth 2.0 + PKCE).",
   "signOut": "Sign Out",
   "continueAsDemoDoctor": "Continue as Dr. Nguyen (Demo)",
   "demoHint": "Demo mode: use any valid email and 6+ char password",

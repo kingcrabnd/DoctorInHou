@@ -37,6 +37,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get signIn => 'Đăng nhập';
 
   @override
+  String get signInWithKeycloak => 'Đăng nhập qua Keycloak';
+
+  @override
+  String get keycloakAuthSubtitle =>
+      'Xác thực an toàn bằng tài khoản bác sĩ Keycloak (OAuth 2.0 + PKCE).';
+
+  @override
   String get signOut => 'Đăng xuất';
 
   @override

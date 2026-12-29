@@ -51,6 +51,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         );
   }
 
+  Future<void> _keycloakSignIn() async {
+    FocusScope.of(context).unfocus();
+    await ref.read(authViewModelProvider.notifier).signInWithKeycloak();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -138,61 +143,60 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                         const SizedBox(height: AppSpacing.xl),
 
-                    // Credentials Card
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppSpacing.lg),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[
-                            AppTextField(
-                              label: l10n.emailLabel,
-                              hintText: 'dr.nguyen@hospital.org',
-                              controller: _emailController,
-                              keyboardType: TextInputType.emailAddress,
-                              textInputAction: TextInputAction.next,
-                              prefixIcon: Icons.email_outlined,
-                              autofillHints: const <String>[
-                                AutofillHints.email,
-                              ],
-                              enabled: !authState.isLoading,
-                              validator: (value) => Validators.email(
-                                value,
-                                emptyMessage: l10n.emailRequired,
-                                invalidMessage: l10n.emailInvalid,
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.md),
-                            AppTextField(
-                              label: l10n.passwordLabel,
-                              hintText: l10n.passwordHint,
-                              controller: _passwordController,
-                              obscureText: true,
-                              textInputAction: TextInputAction.done,
-                              prefixIcon: Icons.lock_outline_rounded,
-                              autofillHints: const <String>[
-                                AutofillHints.password,
-                              ],
-                              enabled: !authState.isLoading,
-                              onFieldSubmitted: (_) => _submit(),
-                              validator: (value) => Validators.password(
-                                value,
-                                emptyMessage: l10n.passwordRequired,
-                                tooShortMessage: l10n.passwordTooShort,
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.lg),
-                            AppButton(
-                              label: l10n.signIn,
-                              isLoading: authState.isLoading,
-                              onPressed: _submit,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-
+                        // Credentials Card (Mock mode) or Keycloak SSO Card (Live API mode)
                         if (config.useMockData) ...<Widget>[
+                          Card(
+                            child: Padding(
+                              padding: const EdgeInsets.all(AppSpacing.lg),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: <Widget>[
+                                  AppTextField(
+                                    label: l10n.emailLabel,
+                                    hintText: 'dr.nguyen@hospital.org',
+                                    controller: _emailController,
+                                    keyboardType: TextInputType.emailAddress,
+                                    textInputAction: TextInputAction.next,
+                                    prefixIcon: Icons.email_outlined,
+                                    autofillHints: const <String>[
+                                      AutofillHints.email,
+                                    ],
+                                    enabled: !authState.isLoading,
+                                    validator: (value) => Validators.email(
+                                      value,
+                                      emptyMessage: l10n.emailRequired,
+                                      invalidMessage: l10n.emailInvalid,
+                                    ),
+                                  ),
+                                  const SizedBox(height: AppSpacing.md),
+                                  AppTextField(
+                                    label: l10n.passwordLabel,
+                                    hintText: l10n.passwordHint,
+                                    controller: _passwordController,
+                                    obscureText: true,
+                                    textInputAction: TextInputAction.done,
+                                    prefixIcon: Icons.lock_outline_rounded,
+                                    autofillHints: const <String>[
+                                      AutofillHints.password,
+                                    ],
+                                    enabled: !authState.isLoading,
+                                    onFieldSubmitted: (_) => _submit(),
+                                    validator: (value) => Validators.password(
+                                      value,
+                                      emptyMessage: l10n.passwordRequired,
+                                      tooShortMessage: l10n.passwordTooShort,
+                                    ),
+                                  ),
+                                  const SizedBox(height: AppSpacing.lg),
+                                  AppButton(
+                                    label: l10n.signIn,
+                                    isLoading: authState.isLoading,
+                                    onPressed: _submit,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                           const SizedBox(height: AppSpacing.md),
                           OutlinedButton.icon(
                             onPressed: authState.isLoading ? null : _demoSignIn,
@@ -205,6 +209,32 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             textAlign: TextAlign.center,
                             style: context.textTheme.bodySmall?.copyWith(
                               color: context.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ] else ...<Widget>[
+                          Card(
+                            child: Padding(
+                              padding: const EdgeInsets.all(AppSpacing.lg),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: <Widget>[
+                                  Text(
+                                    l10n.keycloakAuthSubtitle,
+                                    style: context.textTheme.bodyMedium?.copyWith(
+                                      color:
+                                          context.colorScheme.onSurfaceVariant,
+                                    ),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                  const SizedBox(height: AppSpacing.lg),
+                                  AppButton(
+                                    label: l10n.signInWithKeycloak,
+                                    icon: Icons.verified_user_rounded,
+                                    isLoading: authState.isLoading,
+                                    onPressed: _keycloakSignIn,
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ],
