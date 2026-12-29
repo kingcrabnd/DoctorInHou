@@ -131,6 +131,24 @@ abstract class AppLocalizations {
   /// **'you@example.com'**
   String get emailHint;
 
+  /// No description provided for @usernameOrEmailLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Username or Email'**
+  String get usernameOrEmailLabel;
+
+  /// No description provided for @usernameOrEmailHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter username or email'**
+  String get usernameOrEmailHint;
+
+  /// No description provided for @usernameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter your username or email'**
+  String get usernameRequired;
+
   /// No description provided for @passwordLabel.
   ///
   /// In en, this message translates to:

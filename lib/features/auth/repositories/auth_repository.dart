@@ -1,8 +1,6 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_appauth/flutter_appauth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:doctor_in_hou/core/config/app_config.dart';
@@ -23,60 +21,67 @@ abstract interface class AuthRepository {
     required String password,
   });
 
-  Future<Result<UserModel>> signInWithKeycloak();
-
   Future<Result<UserModel?>> getCurrentUser();
 
   Future<Result<void>> signOut();
 }
 
-/// Production implementation authenticating via Keycloak OIDC + PKCE (S256)
-/// and resolving the verified clinician profile from `/api/v1/auth/me`.
+/// Production implementation authenticating directly against Keycloak's
+/// OpenID Connect token endpoint (`grant_type=password`) and loading the
+/// verified clinician profile from `/api/v1/auth/me`.
 class RemoteAuthRepository implements AuthRepository {
-  const RemoteAuthRepository({
+  RemoteAuthRepository({
     required Dio dio,
     required SecureStorageService secureStorage,
     required AppConfig config,
-    FlutterAppAuth appAuth = const FlutterAppAuth(),
+    Dio? keycloakDio,
   })  : _dio = dio,
         _secureStorage = secureStorage,
         _config = config,
-        _appAuth = appAuth;
+        _keycloakDio = keycloakDio ??
+            Dio(
+              BaseOptions(
+                connectTimeout: config.connectTimeout,
+                receiveTimeout: config.receiveTimeout,
+                sendTimeout: config.sendTimeout,
+                headers: const <String, dynamic>{
+                  'Accept': 'application/json',
+                },
+              ),
+            );
 
   final Dio _dio;
   final SecureStorageService _secureStorage;
   final AppConfig _config;
-  final FlutterAppAuth _appAuth;
-
-  static const List<String> _oidcScopes = <String>[
-    'openid',
-    'profile',
-    'email',
-  ];
+  final Dio _keycloakDio;
 
   @override
   Future<Result<UserModel>> signIn({
     required String email,
     required String password,
-  }) {
-    // Keycloak mobile-client enforces Authorization Code + PKCE (ROPC disabled).
-    return signInWithKeycloak();
-  }
-
-  @override
-  Future<Result<UserModel>> signInWithKeycloak() async {
+  }) async {
     try {
-      final tokenResponse = await _appAuth.authorizeAndExchangeCode(
-        AuthorizationTokenRequest(
-          _config.keycloakClientId,
-          _config.keycloakRedirectUri,
-          discoveryUrl: _config.keycloakDiscoveryUrl,
-          scopes: _oidcScopes,
-          allowInsecureConnections: _config.allowInsecureKeycloakConnections,
+      final tokenResponse = await _keycloakDio.post<Map<String, dynamic>>(
+        _config.keycloakTokenEndpoint,
+        data: <String, dynamic>{
+          'grant_type': 'password',
+          'client_id': _config.keycloakClientId,
+          'username': email.trim(),
+          'password': password,
+          'scope': 'openid profile email',
+        },
+        options: Options(
+          contentType: Headers.formUrlEncodedContentType,
         ),
       );
 
-      final accessToken = tokenResponse.accessToken;
+      final body = tokenResponse.data ?? const <String, dynamic>{};
+      final accessToken =
+          (body['access_token'] ?? body['accessToken']) as String?;
+      final refreshToken =
+          (body['refresh_token'] ?? body['refreshToken']) as String? ?? '';
+      final idToken = (body['id_token'] ?? body['idToken']) as String?;
+
       if (accessToken == null || accessToken.isEmpty) {
         return const Failure<UserModel>(
           UnauthorizedException(
@@ -87,8 +92,8 @@ class RemoteAuthRepository implements AuthRepository {
 
       await _secureStorage.saveTokens(
         accessToken: accessToken,
-        refreshToken: tokenResponse.refreshToken ?? '',
-        idToken: tokenResponse.idToken,
+        refreshToken: refreshToken,
+        idToken: idToken,
       );
 
       final currentUserResult = await getCurrentUser();
@@ -107,38 +112,9 @@ class RemoteAuthRepository implements AuthRepository {
           await _secureStorage.clearTokens();
           return Failure<UserModel>(error);
       }
-    } on FlutterAppAuthUserCancelledException catch (error) {
-      AppLogger.i('Keycloak sign-in cancelled by user.');
-      return Failure<UserModel>(
-        UnauthorizedException(
-          message: 'Sign-in cancelled.',
-          code: 'AUTH_CANCELLED',
-          cause: error,
-        ),
-      );
-    } on PlatformException catch (error, stackTrace) {
-      final lowerMsg = (error.message ?? '').toLowerCase();
-      if (lowerMsg.contains('cancel')) {
-        return Failure<UserModel>(
-          UnauthorizedException(
-            message: 'Sign-in cancelled.',
-            code: 'AUTH_CANCELLED',
-            cause: error,
-          ),
-        );
-      }
-      AppLogger.e(
-        'Keycloak OIDC sign-in failed',
-        error: error,
-        stackTrace: stackTrace,
-      );
-      return Failure<UserModel>(
-        UnauthorizedException(
-          message: error.message ?? 'Keycloak authentication failed.',
-          code: error.code,
-          cause: error,
-        ),
-      );
+    } on DioException catch (error) {
+      final handled = ErrorHandler.handle(error);
+      return Failure<UserModel>(handled);
     } catch (error) {
       return Failure<UserModel>(ErrorHandler.handle(error));
     }
@@ -173,7 +149,7 @@ class RemoteAuthRepository implements AuthRepository {
 
   @override
   Future<Result<void>> signOut() async {
-    final idToken = await _secureStorage.getIdToken();
+    final refreshToken = await _secureStorage.getRefreshToken();
 
     try {
       await _dio.post<void>(ApiEndpoints.logout);
@@ -181,18 +157,20 @@ class RemoteAuthRepository implements AuthRepository {
       // Best-effort stateless logout acknowledgment on backend.
     }
 
-    if (idToken != null && idToken.isNotEmpty) {
+    if (refreshToken != null && refreshToken.isNotEmpty) {
       try {
-        await _appAuth.endSession(
-          EndSessionRequest(
-            idTokenHint: idToken,
-            postLogoutRedirectUrl: _config.keycloakPostLogoutRedirectUri,
-            discoveryUrl: _config.keycloakDiscoveryUrl,
-            allowInsecureConnections: _config.allowInsecureKeycloakConnections,
+        await _keycloakDio.post<void>(
+          _config.keycloakLogoutEndpoint,
+          data: <String, dynamic>{
+            'client_id': _config.keycloakClientId,
+            'refresh_token': refreshToken,
+          },
+          options: Options(
+            contentType: Headers.formUrlEncodedContentType,
           ),
         );
       } catch (error) {
-        AppLogger.w('Keycloak endSession skipped or cancelled.', error: error);
+        AppLogger.w('Keycloak back-channel logout failed.', error: error);
       }
     }
 
@@ -245,14 +223,6 @@ class MockAuthRepository implements AuthRepository {
     );
 
     return Success<UserModel>(user);
-  }
-
-  @override
-  Future<Result<UserModel>> signInWithKeycloak() {
-    return signIn(
-      email: 'dr.nguyen@doctorconnect.med',
-      password: 'demo_password_123',
-    );
   }
 
   @override

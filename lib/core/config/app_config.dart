@@ -57,6 +57,9 @@ class AppConfig {
   String get keycloakTokenEndpoint =>
       '$keycloakIssuerUrl/protocol/openid-connect/token';
 
+  String get keycloakLogoutEndpoint =>
+      '$keycloakIssuerUrl/protocol/openid-connect/logout';
+
   bool get allowInsecureKeycloakConnections =>
       !environment.isProd && keycloakIssuerUrl.startsWith('http://');
 }

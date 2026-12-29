@@ -117,32 +117,6 @@ class AuthViewModel extends Notifier<AuthState> {
     );
   }
 
-  Future<bool> signInWithKeycloak() async {
-    state = state.copyWith(isLoading: true, clearError: true);
-
-    final result = await ref.read(authRepositoryProvider).signInWithKeycloak();
-
-    return result.when(
-      success: (user) {
-        _invalidateUserScopedProviders();
-        state = state.copyWith(
-          user: user,
-          isLoading: false,
-          isInitialized: true,
-          clearError: true,
-        );
-        return true;
-      },
-      failure: (error) {
-        state = state.copyWith(
-          isLoading: false,
-          errorMessage: error.code == 'AUTH_CANCELLED' ? null : error.message,
-        );
-        return false;
-      },
-    );
-  }
-
   Future<void> signOut() async {
     state = state.copyWith(isLoading: true, clearError: true);
     await ref.read(authRepositoryProvider).signOut();

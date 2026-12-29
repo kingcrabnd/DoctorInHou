@@ -20,7 +20,7 @@ import 'package:doctor_in_hou/features/messages/viewmodels/messages_viewmodel.da
 
 /// Screen 4: Appointment Details with role-aware takeover request,
 /// candidate review/confirmation, and direct doctor messaging.
-class AppointmentDetailScreen extends ConsumerWidget {
+class AppointmentDetailScreen extends ConsumerStatefulWidget {
   const AppointmentDetailScreen({
     required this.appointmentId,
     super.key,
@@ -28,65 +28,35 @@ class AppointmentDetailScreen extends ConsumerWidget {
 
   final String appointmentId;
 
+  @override
+  ConsumerState<AppointmentDetailScreen> createState() =>
+      _AppointmentDetailScreenState();
+}
+
+class _AppointmentDetailScreenState
+    extends ConsumerState<AppointmentDetailScreen> {
+  bool _isSubmitting = false;
+
   Future<void> _openTakeoverDialog(
     BuildContext context,
     WidgetRef ref,
     SharedAppointment appointment,
   ) async {
-    final l10n = context.l10n;
-    final noteController = TextEditingController();
-
-    final submitted = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        icon: const Icon(
-          Icons.medical_services_rounded,
-          color: AppColors.primary,
-          size: 32,
-        ),
-        title: Text(l10n.registerToTakeOver),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(
-              l10n.registerTakeoverContent(
-                appointment.ownerDoctor.fullName,
-                appointment.title,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            TextField(
-              controller: noteController,
-              maxLines: 3,
-              decoration: InputDecoration(
-                labelText: l10n.handoffNoteLabel,
-                hintText: l10n.handoffNoteHint,
-                alignLabelWithHint: true,
-              ),
-            ),
-          ],
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(l10n.submitRequest),
-          ),
-        ],
-      ),
-    );
-
-    final note = noteController.text;
-    noteController.dispose();
-
-    if (submitted != true || !context.mounted) {
+    if (_isSubmitting) {
       return;
     }
 
+    final l10n = context.l10n;
+    final note = await showDialog<String>(
+      context: context,
+      builder: (_) => _TakeoverRequestDialog(appointment: appointment),
+    );
+
+    if (note == null || !mounted) {
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
     final result = await ref
         .read(appointmentsViewModelProvider.notifier)
         .submitTakeoverRequest(
@@ -94,9 +64,10 @@ class AppointmentDetailScreen extends ConsumerWidget {
           note: note,
         );
 
-    if (!context.mounted) {
+    if (!mounted) {
       return;
     }
+    setState(() => _isSubmitting = false);
 
     result.when(
       success: (_) => context.showSnackBar(
@@ -186,7 +157,7 @@ class AppointmentDetailScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = context.l10n;
     final localeCode = Localizations.localeOf(context).languageCode;
     final asyncState = ref.watch(appointmentsViewModelProvider);
@@ -201,7 +172,7 @@ class AppointmentDetailScreen extends ConsumerWidget {
         body: Center(child: Text(error.toString())),
       ),
       data: (data) {
-        final appointment = data.findById(appointmentId);
+        final appointment = data.findById(widget.appointmentId);
         if (appointment == null) {
           return Scaffold(
             appBar: AppBar(title: Text(l10n.appointmentDetailsTitle)),
@@ -678,7 +649,8 @@ class AppointmentDetailScreen extends ConsumerWidget {
                         Expanded(
                           flex: 2,
                           child: FilledButton.icon(
-                            onPressed: (!hasRequested &&
+                            onPressed: (!_isSubmitting &&
+                                    !hasRequested &&
                                     !isAcceptedByMe &&
                                     (status == AppointmentStatus.open ||
                                         status ==
@@ -689,13 +661,21 @@ class AppointmentDetailScreen extends ConsumerWidget {
                                       appointment,
                                     )
                                 : null,
-                            icon: Icon(
-                              isAcceptedByMe
-                                  ? Icons.check_circle_rounded
-                                  : hasRequested
-                                      ? Icons.hourglass_top_rounded
-                                      : Icons.how_to_reg_rounded,
-                            ),
+                            icon: _isSubmitting
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : Icon(
+                                    isAcceptedByMe
+                                        ? Icons.check_circle_rounded
+                                        : hasRequested
+                                            ? Icons.hourglass_top_rounded
+                                            : Icons.how_to_reg_rounded,
+                                  ),
                             label: Text(
                               isAcceptedByMe
                                   ? l10n.statusConfirmed
@@ -919,6 +899,72 @@ class _CandidateRequestTile extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _TakeoverRequestDialog extends StatefulWidget {
+  const _TakeoverRequestDialog({required this.appointment});
+
+  final SharedAppointment appointment;
+
+  @override
+  State<_TakeoverRequestDialog> createState() => _TakeoverRequestDialogState();
+}
+
+class _TakeoverRequestDialogState extends State<_TakeoverRequestDialog> {
+  final TextEditingController _noteController = TextEditingController();
+
+  @override
+  void dispose() {
+    _noteController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AlertDialog(
+      icon: const Icon(
+        Icons.medical_services_rounded,
+        color: AppColors.primary,
+        size: 32,
+      ),
+      title: Text(l10n.registerToTakeOver),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              l10n.registerTakeoverContent(
+                widget.appointment.ownerDoctor.fullName,
+                widget.appointment.title,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            TextField(
+              controller: _noteController,
+              maxLines: 3,
+              decoration: InputDecoration(
+                labelText: l10n.handoffNoteLabel,
+                hintText: l10n.handoffNoteHint,
+                alignLabelWithHint: true,
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_noteController.text),
+          child: Text(l10n.submitRequest),
+        ),
+      ],
     );
   }
 }

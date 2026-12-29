@@ -34,8 +34,6 @@ dependencies:
 
   # Icons
   cupertino_icons: ^1.0.8
-  flutter_appauth: ^13.3.0
-
 dev_dependencies:
   flutter_test:
     sdk: flutter

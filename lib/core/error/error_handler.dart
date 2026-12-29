@@ -107,7 +107,8 @@ abstract final class ErrorHandler {
 
   static String? _extractMessage(dynamic data) {
     if (data is Map<String, dynamic>) {
-      final message = data['message'] ?? data['error'];
+      final message =
+          data['error_description'] ?? data['message'] ?? data['error'];
       if (message is String && message.trim().isNotEmpty) {
         return message;
       }

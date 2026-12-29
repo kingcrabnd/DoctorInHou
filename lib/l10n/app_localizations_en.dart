@@ -28,6 +28,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get emailHint => 'you@example.com';
 
   @override
+  String get usernameOrEmailLabel => 'Username or Email';
+
+  @override
+  String get usernameOrEmailHint => 'Enter username or email';
+
+  @override
+  String get usernameRequired => 'Please enter your username or email';
+
+  @override
   String get passwordLabel => 'Password';
 
   @override

@@ -28,6 +28,15 @@ class AppLocalizationsVi extends AppLocalizations {
   String get emailHint => 'ban@example.com';
 
   @override
+  String get usernameOrEmailLabel => 'Tên đăng nhập hoặc Email';
+
+  @override
+  String get usernameOrEmailHint => 'Nhập tên đăng nhập hoặc email';
+
+  @override
+  String get usernameRequired => 'Vui lòng nhập tên đăng nhập hoặc email';
+
+  @override
   String get passwordLabel => 'Mật khẩu';
 
   @override
